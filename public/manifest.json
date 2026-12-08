@@ -1,0 +1,10 @@
+{
+  "name": "Garments Billing & Stock Management System",
+  "short_name": "Garments Billing",
+  "description": "Garments billing, stock, payment, and customer ledger management.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#111827",
+  "icons": []
+}
