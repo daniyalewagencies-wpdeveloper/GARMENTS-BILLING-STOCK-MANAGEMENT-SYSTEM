@@ -14,6 +14,7 @@ import {
   Tags,
   Users,
   WalletCards,
+  Wallet,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -29,6 +30,7 @@ const navigation = [
   { label: "Invoices", href: "/dashboard/invoices", icon: Building2, phase: 4 },
   { label: "Payments", href: "/dashboard/payments", icon: WalletCards, phase: 5 },
   { label: "Customer Ledger", href: "/dashboard/ledger", icon: BarChart3, phase: 5 },
+  { label: "Expenses", href: "/dashboard/expenses", icon: Wallet, phase: 5 },
   { label: "Reports", href: "/dashboard/reports", icon: BarChart3, phase: 6 },
   { label: "Settings", href: "/settings", icon: Settings, phase: 6 },
 ];
@@ -48,7 +50,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {navigation.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
-          const available = item.phase === 1 || item.href === "/settings";
+          const available = true;
 
           if (!available) {
             return (

@@ -22,8 +22,9 @@
 - [x] Mobile login layout works at 360px with no horizontal overflow.
 - [!] Desktop/mobile authenticated navigation drawer: authenticated shell is implemented; live session rendering remains blocked by credentials.
 - [x] Developer branding appears in login, sidebar, and settings/about surfaces.
-- [!] Foundation migration applies successfully: live REST checks confirm tables are still absent; run the SQL migration once in Supabase SQL Editor.
-- [!] RLS blocks cross-owner and unauthenticated database access: policies and grants are prepared; live verification awaits migration application.
+- [!] Foundation tables are recognized by REST, but profile/settings rows and migration versions need read-only SQL Editor confirmation.
+- [x] Anon reads are denied for all 17 required table endpoints (HTTP 401 / SQLSTATE 42501).
+- [!] Authenticated owner and cross-owner RLS behavior remains unverified without an owner session or SQL Editor results.
 - [x] Service-role key is absent from browser code and `.env.example` values.
 - [x] Lint passes.
 - [x] Strict TypeScript passes.
@@ -32,31 +33,50 @@
 - [x] Source scan confirms no project-side `Date.now()`, `new Date()`, or `Date()` calls.
 - [x] `/dashboard` redirects unauthenticated visitors to `/login`.
 - [x] Invalid real-Supabase credentials are rejected.
-- [!] Dashboard refresh after valid owner login remains blocked by owner provisioning and migration setup.
-- [!] Logout after valid owner login remains blocked by owner provisioning and migration setup.
+- [!] Dashboard refresh after valid owner login remains unverified; owner credentials are not available to the assistant.
+- [!] Logout after valid owner login remains unverified; do not share the owner's password.
 
 ## Stock (Phase 3)
 
-- [!] Receive 10 boriyan and verify 10 available: blocked; `stock_lots` and `stock_movements` do not exist.
-- [!] Use 2 and verify 8 available: blocked by missing stock schema.
-- [!] Use 3 and verify 5 available: blocked by missing stock schema.
-- [!] Reject usage of 6: blocked by missing stock schema.
+- [!] Receive 10 boriyan and verify 10 available: tables are present; authenticated owner workflow is not yet verified.
+- [!] Use 2 and verify 8 available: requires authenticated owner workflow.
+- [!] Use 3 and verify 5 available: requires authenticated owner workflow.
+- [!] Reject usage of 6: requires authenticated owner workflow.
 - [ ] Receiving and usage history remains accurate.
 - [ ] Customers and lots remain independent.
 - [ ] Concurrent usage cannot produce negative stock.
 
 ## Billing (Phase 4)
 
-- [ ] Zara Boys six-row fixture totals Rs. 488,764.
-- [ ] Direct invoice creation and finalization work.
+- [x] Zara Boys six-row fixture totals Rs. 488,764 exactly with integer-minor-unit calculations.
+- [x] Half-paisa source rows are individually rounded before consolidation in a focused unit test.
+- [!] Direct invoice creation and finalization route/actions are implemented; authenticated live persistence is unverified.
 - [ ] Consolidated invoice marks entries billed once.
 - [ ] A daily entry cannot be billed twice.
 - [ ] Service rate changes do not alter historical records.
 - [ ] Different customer rates remain separate.
 - [ ] Draft invoices do not affect ledger balance.
+- [x] Save & Print routes saved bills to the browser's native print dialog with A4, 58 mm, or 80 mm paper selection.
+- [x] Existing finalized invoices expose print and PDF download entry points.
+- [!] Native printer output and Save & Print remain unverified against a saved live invoice.
+- [!] PDF financial formatting now uses exact decimal strings; visual comparison and PDF totals against a saved live invoice remain unverified.
+- [!] Rashid Press combined statement total of PKR 218,056 requires the real source bills and live database verification.
+
+## Supabase Migrations (Phases 1-4)
+
+- [x] Auth health endpoint returns HTTP 200; REST recognizes all 17 required relations and denies anon reads.
+- [!] User reports migrations `202612080001` through `202612080004` were applied manually; migration history and SQL catalog details remain unverified. Do not reapply.
+- [ ] Run the expanded `supabase/verify_phases_1_to_4.sql` and confirm owner rows, policies, effective grants, default ACLs, and migration versions.
+- [!] `202612080005_security_hardening.sql` is revised for PostgreSQL 16 role memberships, owner-checked RPCs, and postgres default ACL hardening; it fails closed if unsafe `supabase_admin` defaults remain. The failed run's final state, CREATEROLE, and membership options require the consolidated preflight; do not apply before reviewing results.
+- [ ] Confirm the helper role is NOLOGIN/NOBYPASSRLS, owns no business tables, has no API-role members, and all mutation RPCs execute with RLS enforced.
+- [ ] Confirm `anon` has no effective table privileges and authenticated has no direct stock/billing INSERT, UPDATE, DELETE, or TRUNCATE privileges.
+- [ ] Confirm unsafe global/public-schema default table, sequence, and function privileges are removed for `anon`/`authenticated` under `postgres`.
+- [!] `supabase_admin` default ACLs cannot be modified by the reported `postgres` role; remediate separately with an authorized role.
+- [ ] Verify owner-scoped stock and billing workflows with an authenticated owner account.
 
 ## Payments (Phase 5)
 
+- [ ] Centralized expense management (deferred; Phase 5 has not been approved).
 - [ ] Invoice Rs. 488,764 finalizes with the correct balance.
 - [ ] Rs. 200,000 payment leaves Rs. 288,764.
 - [ ] Rs. 100,000 payment leaves Rs. 188,764.
@@ -67,11 +87,13 @@
 
 ## Security
 
-- [ ] Unauthenticated users cannot open dashboard pages.
-- [ ] Supabase RLS rejects unauthorized database requests.
-- [ ] Browser submissions cannot set trusted server totals.
-- [ ] Secrets are not exposed.
-- [ ] Users cannot access another owner's records.
+- [x] Unauthenticated requests to `/dashboard`, `/dashboard/customers`, and `/dashboard/invoices` redirect to `/login` (HTTP 307).
+- [x] Supabase anon role is denied reads on all 17 required table endpoints.
+- [!] Authenticated RLS, owner isolation, and effective grants remain unverified pending SQL Editor output.
+- [!] Security migration is pending; direct owner DML on stock/billing tables is removed in source and replaced by owner-checked RPC calls, but live permissions and operations are not verified.
+- [x] Billing input validation preserves decimal strings and rejects malformed/overprecision quantity and rate input through the server action.
+- [x] Secrets are not exposed.
+- [!] Users cannot access another owner's records: live authenticated RLS remains unverified.
 - [!] Public registration is disabled only after the Supabase Email provider sign-up toggle is turned off and confirmed in Auth settings.
 
 ## Interface and Exports (Later Phases)
@@ -79,8 +101,15 @@
 - [ ] All navigation destinations are functional; no fake links.
 - [ ] Required forms save real records and validate input.
 - [ ] Mobile invoice entry works.
-- [ ] PDF totals match database totals.
-- [ ] Multi-page PDF layout is stable.
+- [!] PDF visual layout and multi-page rendering require invoice fixture validation.
 - [ ] Excel exports reflect applied filters.
 - [ ] No critical runtime errors remain.
 - [ ] Placeholder modules are not presented as complete.
+
+## Current Local Verification
+
+- [x] `npm test` - 10 tests pass.
+- [x] `npm run lint` passes.
+- [x] `npm run typecheck` passes.
+- [x] `npm run build` passes.
+- [x] `git diff --check` passes.

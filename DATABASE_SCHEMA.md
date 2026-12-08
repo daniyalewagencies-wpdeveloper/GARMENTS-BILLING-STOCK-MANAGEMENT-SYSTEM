@@ -92,6 +92,16 @@ Required indexes include owner/customer/brand/date combinations, invoice number 
 - Invoices and payments connect through allocations.
 - Ledger entries reference audited source records through unique source references.
 
+## Implemented Migration Files
+
+- `202612080001_foundation.sql`: profiles, business settings, sequences, audit logs, auth trigger, foundation RLS.
+- `202612080002_master_data.sql`: customers, brands, customer-brand associations, services, customer-specific rates.
+- `202612080003_stock_management.sql`: stock lots, stock movements, atomic receive/usage RPC functions.
+- `202612080004_billing_engine.sql`: daily entries, invoice snapshots, invoice items, entry links, ledger entries, finalization/cancellation RPC functions.
+- `202612080005_security_hardening.sql`: selected TRUNCATE/DELETE privilege revocations with effective-privilege assertions; prepared but not applied.
+
+The user reports migrations `202612080001` through `202612080004` were applied manually in Supabase SQL Editor. Do not reapply them. The security migration remains pending. Live history, owner records, RLS, and effective privileges require `verify_phases_1_to_4.sql` and authenticated/catalog checks.
+
 ## RLS Baseline
 
 Enable RLS on every business table. Standard policy: select/insert/update/delete only when `owner_id = auth.uid()`. Functions that mutate cross-table financial or stock state must run with a security invoker owner context or a tightly scoped security definer and explicit authorization checks. Never use browser-only filtering as authorization.

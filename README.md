@@ -6,7 +6,7 @@ A production-oriented Next.js and Supabase system for garment checking, packing,
 
 ## Current Implementation Status
 
-Phase 1 - Foundation is in progress. Master data, stock, billing, payments, ledger, reports, and PDF/export features are intentionally not implemented until their assigned phases are reached.
+Phase 2-4 source implementation is present. Current work is completing Phase 4 printing and resolving live migration verification; Supabase REST checks confirm the required tables are not yet present. Live billing/stock behavior is therefore unverified. Phase 5, including payments, ledger, and centralized expense management, has not started and requires separate approval.
 
 ## Requirements
 
@@ -35,7 +35,16 @@ Phase 1 - Foundation is in progress. Master data, stock, billing, payments, ledg
    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-browser-safe-anon-key
    ```
 
-4. In the Supabase SQL editor, open `supabase/migrations/202612080001_foundation.sql` and run it once. It creates the foundation tables, owner RLS policies, auth-user trigger, indexes, and authenticated API grants.
+4. For a new database, apply migrations in the Supabase SQL Editor in this exact order:
+
+   1. `supabase/migrations/202612080001_foundation.sql`
+   2. `supabase/migrations/202612080002_master_data.sql`
+   3. `supabase/migrations/202612080003_stock_management.sql`
+   4. `supabase/migrations/202612080004_billing_engine.sql`
+
+   Run each file once and do not reset or recreate existing populated tables. If these migrations were already run manually, do not run them again; verify the live schema and reconcile the migration history first. Then run `supabase/verify_phases_1_to_4.sql`.
+
+   `supabase/migrations/202612080005_security_hardening.sql` is an unapplied incremental security migration. It removes direct mutations from stock and billing tables, routes these operations through owner-checked RPCs owned by a non-login `NOBYPASSRLS` role, and removes unsafe `public`-schema defaults for `anon` and `authenticated` created by `postgres`. It does not attempt to alter `supabase_admin` defaults; if unsafe entries remain, it emits a warning for separate remediation by an authorized role. Apply from SQL Editor only as a role with `CREATEROLE` and permission to alter `postgres` defaults; migration assertions abort the transaction if its checks fail.
 
    Do not rerun the migration as a second custom migration. Supabase may execute it again as part of a local migration workflow only when the migration version is not already recorded.
 

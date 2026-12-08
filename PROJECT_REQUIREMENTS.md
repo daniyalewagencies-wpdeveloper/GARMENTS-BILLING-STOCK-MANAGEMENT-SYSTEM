@@ -17,6 +17,7 @@ A secure, responsive commercial garment checking, packing, and processing billin
 - Direct and consolidated invoices
 - Payments and allocations
 - Customer ledger
+- Centralized expense management
 - Reports
 - Business settings
 
@@ -29,6 +30,7 @@ A secure, responsive commercial garment checking, packing, and processing billin
 - Opening balances must be recorded exactly once.
 - Draft invoices and unbilled entries do not affect balances.
 - The six-service Zara Boys acceptance fixture totals exactly `Rs. 488,764`.
+- Centralized expenses must be managed as business records, not scattered across modules.
 
 ## Stock Rules
 
@@ -53,4 +55,4 @@ The application displays `Developed by M&D Technologies`. Client business brandi
 
 ## Development Boundary
 
-Implementation proceeds sequentially through Phases 1-8 and stops after Phase 1 unless explicit approval is given for later phases.
+The current user request authorizes work through Phase 4 only. Centralized expense management remains a required later-phase feature; do not begin Phase 5 until separately approved.

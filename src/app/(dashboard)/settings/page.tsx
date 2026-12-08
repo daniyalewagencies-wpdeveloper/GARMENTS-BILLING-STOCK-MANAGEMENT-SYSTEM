@@ -1,17 +1,80 @@
-export default function SettingsPage() {
+import { connection } from "next/server";
+import { requireOwner } from "@/lib/auth/owner";
+import { updateBusinessSettings } from "@/app/actions/settings";
+
+export default async function SettingsPage() {
+  await connection();
+  const { supabase, user } = await requireOwner();
+  const { data: settings } = await supabase
+    .from("business_settings")
+    .select("*")
+    .eq("owner_id", user.id)
+    .maybeSingle();
+
   return (
     <div>
       <div className="mb-6">
         <p className="text-sm font-medium text-blue-700">Application</p>
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Settings</h1>
       </div>
-      <section className="border border-slate-200 bg-white p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-slate-900">Owner account</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          Business profile, invoice settings, account controls, and data management are implemented in later phases.
-        </p>
-        <p className="mt-6 border-t border-slate-200 pt-5 text-sm text-slate-500">Developed by M&D Technologies</p>
-      </section>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <form action={updateBusinessSettings} className="border border-slate-200 bg-white p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-slate-900">Business profile</h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <label className="grid gap-2 text-sm font-medium">Business name
+              <input name="businessName" defaultValue={settings?.business_name || ""} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Logo URL
+              <input name="logoUrl" defaultValue={settings?.logo_url || ""} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Phone
+              <input name="phone" defaultValue={settings?.phone || ""} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Email
+              <input name="email" type="email" defaultValue={settings?.email || ""} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium md:col-span-2">Address
+              <textarea name="address" defaultValue={settings?.address || ""} className="min-h-20 border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Invoice prefix
+              <input name="invoicePrefix" defaultValue={settings?.invoice_prefix || "INV-"} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Printer name
+              <input name="printerName" defaultValue={settings?.printer_name || ""} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Default paper size
+              <select name="printerPaperSize" defaultValue={settings?.printer_paper_size || "a4"} className="h-11 border border-slate-300 px-3">
+                <option value="a4">A4</option>
+                <option value="58">58 mm</option>
+                <option value="80">80 mm</option>
+              </select>
+            </label>
+            <label className="grid gap-2 text-sm font-medium">Invoice header
+              <input name="invoiceHeader" defaultValue={settings?.invoice_header || ""} className="h-11 border border-slate-300 px-3" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium md:col-span-2">Invoice footer
+              <textarea name="invoiceFooter" defaultValue={settings?.invoice_footer || ""} className="min-h-16 border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="grid gap-2 text-sm font-medium md:col-span-2">Terms and conditions
+              <textarea name="terms" defaultValue={settings?.terms_and_conditions || ""} className="min-h-24 border border-slate-300 px-3 py-2" />
+            </label>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-5 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" name="showPreviousOutstanding" defaultChecked={settings?.show_previous_outstanding !== false} /> Show previous outstanding</label>
+            <label className="flex items-center gap-2"><input type="checkbox" name="showOptionalReference" defaultChecked={settings?.show_optional_reference !== false} /> Show optional reference</label>
+          </div>
+          <button type="submit" className="mt-6 h-11 w-full bg-blue-700 px-5 text-sm font-semibold text-white sm:w-48">Save settings</button>
+        </form>
+        <aside className="border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold">Printer</h2>
+          <p className="mt-2 text-sm text-slate-600">Use the Print Preview button on a saved invoice or combined statement to test A4, 58 mm, or 80 mm output.</p>
+          <a href="/dashboard/invoices" className="mt-4 inline-flex h-10 items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">Open invoices</a>
+          <p className="mt-8 border-t border-slate-200 pt-5 text-sm text-slate-500">Developed by M&amp;D Technologies</p>
+        </aside>
+      </div>
+    </div>
+  );
+}
     </div>
   );
 }

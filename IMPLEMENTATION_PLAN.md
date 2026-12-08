@@ -81,7 +81,7 @@ Currency is PKR, display is `Rs.`, timezone is `Asia/Karachi`, dates use `DD MMM
 
 **Dependencies:** Finalized invoice and customer data foundations from Phases 2 and 4.
 
-**Tasks:** Payment recording, allocations, advances, credit, reversals, opening balances, running ledger, outstanding balances, receipts.
+**Tasks:** Payment recording, allocations, advances, credit, reversals, opening balances, running ledger, outstanding balances, receipts, centralized expense management.
 
 **Acceptance Criteria:** Payment acceptance test produces exact balances; ledger reconciliation passes; allocations and reversals are atomic and non-duplicating.
 
@@ -111,6 +111,6 @@ Currency is PKR, display is `Rs.`, timezone is `Asia/Karachi`, dates use `DD MMM
 
 ## Stop Rules
 
-- Stop after Phase 1 unless the user explicitly approves the next phase.
+- Stop after the last phase explicitly approved by the user. The current approval covers Phase 4 only; do not begin Phase 5 without further approval.
 - Do not present later modules as implemented merely because routes or UI placeholders exist.
 - Do not modify `PROJECT_PROMPT.md` without approval.
