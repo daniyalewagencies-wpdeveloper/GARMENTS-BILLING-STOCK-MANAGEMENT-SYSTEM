@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatPkr } from "@/lib/calculations/money";
+import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
 import { statementTotal } from "@/lib/billing/combined-statement";
 
 type Invoice = {

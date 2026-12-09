@@ -1,3 +1,17 @@
+function isBrowserSafeApiKey(key: string) {
+  if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return true;
+
+  const parts = key.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const payload = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(atob(payload)) as { role?: unknown };
+    return claims.role === "anon";
+  } catch {
+    return false;
+  }
+}
+
 export function hasSupabaseConfig() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -12,6 +26,7 @@ export function hasSupabaseConfig() {
   ) {
     return false;
   }
+  if (!isBrowserSafeApiKey(anonKey)) return false;
 
   try {
     const parsed = new URL(url);

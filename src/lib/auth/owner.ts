@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 export async function requireOwner() {
@@ -9,7 +10,14 @@ export async function requireOwner() {
   }
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) {
-    throw new Error("Authentication required.");
+    redirect("/login");
   }
+  const { data: ownerProfile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", data.user.id)
+    .maybeSingle();
+  if (profileError) redirect("/login?error=owner_unavailable");
+  if (!ownerProfile) redirect("/login?error=not_owner");
   return { supabase, user: data.user };
 }

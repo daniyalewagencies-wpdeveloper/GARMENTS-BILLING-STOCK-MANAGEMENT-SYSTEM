@@ -13,7 +13,7 @@
 - [x] App provides exact setup instructions when Supabase variables are missing.
 - [x] Login rejects invalid credentials through real Supabase Auth.
 - [x] Password reset UI reaches Supabase and displays the generic success state.
-- [!] Password reset callback exchanges the code and establishes a recovery session: live execution blocked by credentials.
+- [!] Password callback now exchanges PKCE codes and writes session cookies onto its redirect response; end-to-end recovery remains blocked by rate limits and live access.
 - [x] Protected route redirects unauthenticated users when Supabase is configured.
 - [!] Authenticated owner session persistence: requires owner account and applied migration.
 - [!] Logout clears the protected session: requires valid owner login for end-to-end testing.
@@ -28,13 +28,26 @@
 - [x] Service-role key is absent from browser code and `.env.example` values.
 - [x] Lint passes.
 - [x] Strict TypeScript passes.
-- [x] Production build passes.
+- [!] Latest production build is blocked before app compilation because Google Fonts cannot be reached; earlier builds passed before this network restriction.
 - [x] Dashboard request-time auth boundary added with `connection()` and existing Suspense fallback.
 - [x] Source scan confirms no project-side `Date.now()`, `new Date()`, or `Date()` calls.
 - [x] `/dashboard` redirects unauthenticated visitors to `/login`.
 - [x] Invalid real-Supabase credentials are rejected.
 - [!] Dashboard refresh after valid owner login remains unverified; owner credentials are not available to the assistant.
 - [!] Logout after valid owner login remains unverified; do not share the owner's password.
+- [x] Login and recovery email input normalize surrounding whitespace and email case; password values are passed unchanged.
+- [x] Supabase configuration accepts publishable/anon public key formats and rejects elevated JWT key roles.
+- [x] Owner login checks Supabase Auth first, then verifies a matching owner `profiles` row before granting application access.
+- [!] Password visibility starts hidden and uses accessible Eye/EyeOff controls on login, new-password, and confirmation inputs; browser interaction still requires manual verification.
+- [x] Unit tests cover minimum password length, confirmation mismatch, safe auth error mapping, recovery callback destination restrictions, and public-key role validation.
+- [!] Correct owner credentials: no owner password is available; live successful login cannot be verified here.
+- [!] Supabase project URL and publishable-key pairing: URL identifies project `ndalfuvyjckhktufvlng` and key family is publishable, but network access was blocked and project pairing must be confirmed in the Supabase dashboard.
+- [!] Password recovery request delivery, PKCE link exchange, expired-link handling, update, and new-password login require a live owner email/session.
+- [x] Local Admin CLI verifies project ref, existing owner UUID/email, masked password confirmation, and one-time execution guard without using database APIs.
+- [!] Local Admin API reset itself remains unexecuted until the owner supplies the server-only Supabase secret key locally and confirms the existing owner identity.
+- [x] Recovery callback now writes PKCE session cookies onto its redirect response and uses no-store caching; hosted mail/callback behavior remains live-unverified.
+- [!] Password update signs out locally and redirects to a success notice by implementation; live session revocation is unverified.
+- [!] Mobile password toggle and runtime hydration behavior require browser interaction; production build passes without compile-time hydration warnings.
 
 ## Stock (Phase 3)
 
@@ -60,7 +73,8 @@
 - [x] Existing finalized invoices expose print and PDF download entry points.
 - [!] Native printer output and Save & Print remain unverified against a saved live invoice.
 - [!] PDF financial formatting now uses exact decimal strings; visual comparison and PDF totals against a saved live invoice remain unverified.
-- [!] Rashid Press combined statement total of PKR 218,056 requires the real source bills and live database verification.
+- [x] Rashid Press four-bill fixture totals PKR 218,056 exactly; statement selection rejects duplicates, unavailable/draft bills, and mixed customers.
+- [!] Rashid Press live combined statement still requires the real saved bills and authenticated database verification.
 
 ## Supabase Migrations (Phases 1-4)
 
@@ -108,8 +122,8 @@
 
 ## Current Local Verification
 
-- [x] `npm test` - 10 tests pass.
+- [x] `npm test` - 18 tests pass, including owner-password policy and recovery destination tests.
 - [x] `npm run lint` passes.
 - [x] `npm run typecheck` passes.
-- [x] `npm run build` passes.
+- [!] `npm run build` is blocked at `next/font` because network access to `fonts.googleapis.com` is unavailable in this environment; the existing Geist font asset was not changed.
 - [x] `git diff --check` passes.

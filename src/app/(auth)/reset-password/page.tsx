@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { resetPassword } from "@/app/actions/auth";
+import Link from "next/link";
 
 export default function ResetPasswordPage() {
   const [state, action, pending] = useActionState(resetPassword, null);
@@ -40,7 +41,7 @@ export default function ResetPasswordPage() {
           </button>
         </form>
 
-        <a href="/login" className="mt-5 block text-center text-sm font-medium text-blue-700 hover:underline">Back to sign in</a>
+        <Link href="/login" className="mt-5 block text-center text-sm font-medium text-blue-700 hover:underline">Back to sign in</Link>
         <p className="mt-8 border-t border-slate-200 pt-5 text-center text-xs text-slate-500">Developed by M&amp;D Technologies</p>
       </section>
     </main>

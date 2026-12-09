@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { saveDraftInvoice } from "@/app/actions/billing";
@@ -11,6 +11,8 @@ type ServiceOption={id:string;name:string;billing_unit:string;default_rate:numbe
 
 export function DirectInvoiceForm({customers,brands,services,customerBrands,customerRates}:{customers:Option[];brands:Option[];services:ServiceOption[];customerBrands:Array<{customer_id:string;brand_id:string}>;customerRates:Array<{customer_id:string;service_id:string;rate:number|string}>}) {
   const router = useRouter();
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
   const [customerId,setCustomerId]=useState("");
   const [printAfterSave,setPrintAfterSave]=useState(false);
   const [printLayout,setPrintLayout]=useState<"a4"|"58"|"80">("a4");
@@ -33,10 +35,19 @@ export function DirectInvoiceForm({customers,brands,services,customerBrands,cust
   }
 
   async function submit(formData:FormData){
+    if(submitting.current)return;
+    submitting.current=true;
+    setSaving(true);
     formData.set("rows",JSON.stringify(rows.map(row=>({serviceId:row.serviceId,quantity:row.quantity,rate:row.rate,rateSource:row.source}))));
-    const invoiceId=await saveDraftInvoice(formData);
-    if(printAfterSave) router.push(`/dashboard/invoices/${invoiceId}/print?layout=${printLayout}&autoPrint=1`);
-    else router.push(`/dashboard/invoices/${invoiceId}`);
+    try {
+      const invoiceId=await saveDraftInvoice(formData);
+      if(printAfterSave) router.push(`/dashboard/invoices/${invoiceId}/print?layout=${printLayout}&autoPrint=1`);
+      else router.push(`/dashboard/invoices/${invoiceId}`);
+    } catch(error) {
+      submitting.current=false;
+      setSaving(false);
+      throw error;
+    }
   }
 
   return <form action={submit} className="space-y-5">
@@ -45,6 +56,6 @@ export function DirectInvoiceForm({customers,brands,services,customerBrands,cust
     <section className="overflow-x-auto border border-slate-200"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50"><tr><th className="p-3">Service</th><th className="p-3">Quantity</th><th className="p-3">Unit</th><th className="p-3">Rate</th><th className="p-3">Amount</th><th className="p-3"></th></tr></thead><tbody>{rows.map((row,index)=>{const service=services.find(s=>s.id===row.serviceId);const amount=calculateLineAmount(row.quantity,row.rate);return <tr key={index} className="border-t border-slate-100"><td className="p-2"><select value={row.serviceId} onChange={e=>updateRow(index,"serviceId",e.target.value)} className="h-10 w-52 border border-slate-300 px-2"><option value="">Select service</option>{services.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></td><td className="p-2"><input type="number" min="0.0001" step="0.0001" value={row.quantity} onChange={e=>updateRow(index,"quantity",e.target.value)} className="h-10 w-24 border border-slate-300 px-2"/></td><td className="p-2">{service?.billing_unit||'-'}</td><td className="p-2"><input type="number" min="0" step="0.0001" value={row.rate} onChange={e=>{updateRow(index,"rate",e.target.value);updateRow(index,"source","override");}} className="h-10 w-28 border border-slate-300 px-2"/><p className="mt-1 text-xs text-slate-500">{row.source==='override'?"Override":row.source==='customer'?"Customer rate":"Default rate"}</p></td><td className="p-2 font-medium">{formatPkr(amount)}</td><td className="p-2"><button type="button" aria-label="Remove row" onClick={()=>setRows(current=>current.filter((_,i)=>i!==index))} className="grid size-9 place-items-center text-red-700"><Trash2 className="size-4"/></button></td></tr>;})}</tbody></table></section>
     <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={()=>setRows(current=>[...current,{serviceId:"",quantity:"",rate:"",source:"default"}])} className="flex h-10 items-center gap-2 border border-blue-700 px-4 text-sm font-semibold text-blue-700"><Plus className="size-4"/>Add service</button><div className="text-right"><p className="text-xs text-slate-500">Grand total</p><p className="text-xl font-semibold">{formatPkr(total)}</p></div></div>
     <div><label className="mb-2 block text-sm font-medium">Notes</label><textarea name="notes" className="min-h-20 w-full border border-slate-300 px-3 py-2 text-sm"/></div>
-    <div className="flex flex-wrap items-end gap-3"><label className="grid gap-2 text-sm font-medium">Print paper size<select aria-label="Print paper size" value={printLayout} onChange={event=>{const value=event.currentTarget.value;if(value==="a4"||value==="58"||value==="80")setPrintLayout(value);}} className="h-11 border border-slate-300 bg-white px-3"><option value="a4">A4</option><option value="58">58 mm receipt</option><option value="80">80 mm receipt</option></select></label><button type="submit" onClick={()=>setPrintAfterSave(false)} className="h-11 w-full bg-blue-700 text-sm font-semibold text-white sm:w-44">Save Bill</button><button type="submit" onClick={()=>setPrintAfterSave(true)} className="h-11 w-full border border-blue-700 text-sm font-semibold text-blue-700 sm:w-48">Save &amp; Print</button></div>
+    <div className="flex flex-wrap items-end gap-3"><label className="grid gap-2 text-sm font-medium">Print paper size<select aria-label="Print paper size" disabled={saving} value={printLayout} onChange={event=>{const value=event.currentTarget.value;if(value==="a4"||value==="58"||value==="80")setPrintLayout(value);}} className="h-11 border border-slate-300 bg-white px-3"><option value="a4">A4</option><option value="58">58 mm receipt</option><option value="80">80 mm receipt</option></select></label><button type="submit" disabled={saving} onClick={()=>setPrintAfterSave(false)} className="h-11 w-full bg-blue-700 text-sm font-semibold text-white disabled:opacity-50 sm:w-44">{saving?"Saving…":"Save Bill"}</button><button type="submit" disabled={saving} onClick={()=>setPrintAfterSave(true)} className="h-11 w-full border border-blue-700 text-sm font-semibold text-blue-700 disabled:opacity-50 sm:w-48">{saving?"Saving…":"Save & Print"}</button></div>
   </form>;
 }

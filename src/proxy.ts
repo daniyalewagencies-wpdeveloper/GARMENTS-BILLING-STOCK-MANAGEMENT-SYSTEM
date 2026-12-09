@@ -39,13 +39,22 @@ export async function proxy(request: NextRequest) {
   );
 
   const { data } = await supabase.auth.getUser();
+  const isPasswordUpdate = url.pathname === "/reset-password/update";
   if (protectedRoute && !data.user) {
     url.pathname = "/login";
     url.searchParams.delete("configuration");
+    if (isPasswordUpdate) url.searchParams.set("error", "invalid_reset_link");
     return NextResponse.redirect(url);
   }
 
-  if ((url.pathname === "/login" || url.pathname.startsWith("/reset-password")) && data.user && url.pathname !== "/reset-password/update") {
+  if (isPasswordUpdate && !request.cookies.get("owner_password_recovery")) {
+    url.pathname = "/login";
+    url.search = "?error=invalid_reset_link";
+    return NextResponse.redirect(url);
+  }
+
+  const ownerError = url.searchParams.has("error") && ["not_owner", "owner_unavailable"].includes(url.searchParams.get("error") || "");
+  if (((url.pathname === "/login" && !ownerError) || url.pathname === "/reset-password" || url.pathname === "/reset-password/") && data.user) {
     url.pathname = "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);

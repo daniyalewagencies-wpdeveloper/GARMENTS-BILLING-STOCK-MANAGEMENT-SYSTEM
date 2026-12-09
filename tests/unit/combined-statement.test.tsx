@@ -1,9 +1,7 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { describe, expect, it } from "vitest";
 import { CombinedStatementPdf } from "@/lib/pdf/combined-statement";
-import { formatPkr, parseMoneyMinor, sumAmounts } from "@/lib/calculations/money";
+import { formatPkr } from "@/lib/calculations/money";
 import { selectStatementInvoices, statementTotal } from "@/lib/billing/combined-statement";
 
 describe("Rashid Press combined bill statement", () => {
@@ -32,7 +30,7 @@ describe("Rashid Press combined bill statement", () => {
     ])).toThrow(/one customer/);
   });
 
-  it("generates a local Rashid Press PDF fixture without posting data", async () => {
+  it("generates a local Rashid Press PDF fixture in memory without posting data", async () => {
     const pdf = await renderToBuffer(
       <CombinedStatementPdf
         data={{
@@ -51,11 +49,6 @@ describe("Rashid Press combined bill statement", () => {
         }}
       />,
     );
-
-    const fixtureDirectory = join(process.cwd(), "artifacts", "pdf-fixtures");
-    mkdirSync(fixtureDirectory, { recursive: true });
-    const fixturePath = join(fixtureDirectory, "rashid-press-combined-statement.pdf");
-    writeFileSync(fixturePath, pdf);
 
     expect(pdf.byteLength).toBeGreaterThan(1000);
     expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");

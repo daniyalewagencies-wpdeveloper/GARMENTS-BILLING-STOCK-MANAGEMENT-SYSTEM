@@ -19,7 +19,16 @@ describe("Phase 1 Supabase configuration", () => {
 
   it("accepts both real-shaped public values", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "browser-safe-test-key";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_test_key";
     expect(hasSupabaseConfig()).toBe(true);
+  });
+
+  it("accepts legacy anon JWT keys but rejects elevated JWT keys", () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "header.eyJyb2xlIjoiYW5vbiJ9.signature";
+    expect(hasSupabaseConfig()).toBe(true);
+
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "header.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.signature";
+    expect(hasSupabaseConfig()).toBe(false);
   });
 });

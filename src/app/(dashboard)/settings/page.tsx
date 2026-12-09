@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth/owner";
 import { updateBusinessSettings } from "@/app/actions/settings";
+import Link from "next/link";
 
 export default async function SettingsPage() {
   await connection();
@@ -68,13 +69,10 @@ export default async function SettingsPage() {
         <aside className="border border-slate-200 bg-white p-5">
           <h2 className="font-semibold">Printer</h2>
           <p className="mt-2 text-sm text-slate-600">Use the Print Preview button on a saved invoice or combined statement to test A4, 58 mm, or 80 mm output.</p>
-          <a href="/dashboard/invoices" className="mt-4 inline-flex h-10 items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">Open invoices</a>
+          <Link href="/dashboard/invoices" className="mt-4 inline-flex h-10 items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">Open invoices</Link>
           <p className="mt-8 border-t border-slate-200 pt-5 text-sm text-slate-500">Developed by M&amp;D Technologies</p>
         </aside>
       </div>
-    </div>
-  );
-}
     </div>
   );
 }

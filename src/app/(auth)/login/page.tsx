@@ -3,6 +3,8 @@
 import { Suspense, useActionState } from "react";
 import { login } from "@/app/actions/auth";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { PasswordInput } from "@/components/auth/password-input";
 
 export default function LoginPage() {
   return (
@@ -32,7 +34,24 @@ function LoginPageContent() {
 
         {searchParams.get("error") === "invalid_reset_link" && (
           <div role="alert" className="mb-5 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            The password reset link is invalid or has expired.
+            This reset link is invalid, already used, or expired. Open the latest link in the same browser within five minutes, or request a new one after the rate limit clears.
+          </div>
+        )}
+
+        {searchParams.get("password") === "updated" && (
+          <div role="status" className="mb-5 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            Your password has been updated. Sign in with your new password.
+          </div>
+        )}
+
+        {searchParams.get("error") === "not_owner" && (
+          <div role="alert" className="mb-5 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            This account is not provisioned for owner access. Contact the system administrator.
+          </div>
+        )}
+        {searchParams.get("error") === "owner_unavailable" && (
+          <div role="alert" className="mb-5 border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Owner access could not be verified. Try again later or contact the system administrator.
           </div>
         )}
 
@@ -56,13 +75,11 @@ function LoginPageContent() {
           </div>
           <div>
             <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">Password</label>
-            <input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               autoComplete="current-password"
               required
-              className="h-11 w-full border border-slate-300 px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
             />
           </div>
           <button
@@ -74,9 +91,9 @@ function LoginPageContent() {
           </button>
         </form>
 
-        <a href="/reset-password" className="mt-5 block text-center text-sm font-medium text-blue-700 hover:underline">
-          Reset password
-        </a>
+        <Link href="/reset-password" className="mt-5 block text-center text-sm font-medium text-blue-700 hover:underline">
+          Forgot password?
+        </Link>
         <p className="mt-8 border-t border-slate-200 pt-5 text-center text-xs text-slate-500">
           Developed by M&amp;D Technologies
         </p>

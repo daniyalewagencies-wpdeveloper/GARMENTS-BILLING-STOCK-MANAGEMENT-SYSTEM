@@ -10,8 +10,8 @@ Last updated: 2026-12-09
 
 ## Overall
 
-- Current focus: Phase 4 - database/security verification and billing completion
-- Overall status: Supabase Auth is reachable and the REST API recognizes all 17 required tables. Anon reads are denied; owner-scoped records, SQL policies, migration history, and authenticated flows still need verification.
+- Current focus: restore owner access through the local one-time Auth Admin procedure; normal recovery remains under investigation
+- Overall status: Existing owner Auth identity is preserved. The local reset procedure is ready but must be run by the owner with their own Supabase Admin secret and verified Auth user details. Live owner login and recovery remain unverified.
 - Supabase credentials: Real browser-safe project URL and anon/publishable key are configured locally. `.env.local` is Git-ignored.
 
 ## Phase 1 - Foundation
@@ -26,7 +26,7 @@ Last updated: 2026-12-09
 | Responsive layout and navigation | Completed | Desktop sidebar and mobile drawer shell implemented. |
 | Supabase browser/server integration | Completed | Browser/server clients connect to the configured Supabase project. Live project reachability and invalid-login rejection were verified. |
 | Foundation SQL migrations | Partially verified | User reports the migrations were applied manually. REST endpoints recognize all foundation tables and deny anon reads; exact migration history and owner rows still require SQL Editor verification. |
-| Owner login and password reset | Partially verified | Invalid credentials are rejected by real Supabase Auth. Password-reset UI successfully reaches Supabase and returns its generic success state. Valid owner login/logout require an owner account. |
+| Owner login and password reset | Partially verified | Login email normalization, safe provider error mapping, password visibility controls, and a recovery-session-gated reset flow are implemented. Valid owner credentials and recovery email delivery require live verification. |
 | Protected application routes | Completed and tested | Browser `/dashboard` access redirected to `/login` while unauthenticated. |
 | Row Level Security | Partially verified | All 17 REST table checks return HTTP 401 / SQLSTATE 42501 using the anon key. Owner-scoped policies and authenticated privileges require live catalog inspection. |
 | Environment template | Completed | `.env.example` has placeholders; `.env.local` contains real browser-safe values and is excluded by `.gitignore`. |
@@ -57,6 +57,28 @@ Last updated: 2026-12-09
 - Foundation migration includes profiles, business settings, sequences, audit logs, RLS policies, auth-user provisioning, updated-at triggers, and indexes.
 - Live owner profile/settings, migration-history repair, authenticated API grants, login/logout, and cross-owner RLS tests remain unverified. The owner Auth account is reported as already provisioned.
 
+## Owner Authentication and Password Recovery Update
+
+- Inspected the existing flow. The login action called `signInWithPassword` correctly but sent the email without trimming/case normalization and returned Supabase's raw error message. A genuine Auth rejection (`invalid_credentials`) occurs before dashboard/profile authorization; an application authorization failure happens after a successful Auth response. No owner password was available, and the sandbox could not reach the configured Supabase project, so the live error code and successful owner login could not be independently observed.
+- The configured project URL is `ndalfuvyjckhktufvlng.supabase.co`; the configured key is an `sb_publishable_` public key. Its association cannot be decoded locally, and a network probe was blocked. Compare URL and publishable key in the same Supabase project's Connect/API Keys page if login still returns invalid credentials.
+- Supabase configuration validation now accepts supported publishable keys and legacy JWT-format `anon` keys while rejecting elevated JWT roles.
+- Login and recovery email addresses are trimmed and lowercased; password values are preserved. Provider errors are mapped to safe messages for bad credentials, network errors, rate limits, unconfirmed owner accounts, and password policy failures.
+- Added accessible Eye/EyeOff controls to login, new-password, and confirmation fields. Passwords are hidden initially; the icon is a non-submit button and toggles visibility without replacing the input value.
+- Recovery now uses a deployment-aware redirect origin, exchanges the Supabase PKCE callback code, restricts callback destinations, and sets a short-lived HttpOnly recovery capability cookie. The change-password route requires both a valid Supabase session and that recovery capability. Password updates require at least eight characters and matching confirmation, then sign out locally and redirect to a success notice on login.
+- Added unit tests for email normalization, password validation, auth error mapping, and callback destination restrictions. Local Supabase dashboard settings, recovery email delivery, valid owner login, password update, logout, and mobile browser interaction remain unverified.
+- Local verification after these changes: `npm test` (18 tests), `npm run lint`, `npm run typecheck`, and `npm run build` pass. The build includes all login, callback, reset, and protected dashboard routes.
+- No Supabase database, owner records, or migration files were changed. Migration 005 was not executed.
+
+## One-Time Owner Access Recovery Procedure
+
+- Added `scripts/reset-owner-password.mjs`, a terminal-only procedure using `auth.admin.getUserById` and the official `auth.admin.updateUserById` method. It verifies the typed project ref, owner email, and existing Auth UUID before prompting for a masked password twice, then checks the returned identity.
+- The script accepts only a Supabase secret key or legacy service-role key from the local, Git-ignored `.env.local`; it never prints, passes on the command line, or stores the password/key. A Git-ignored completion marker makes a successful run one-time. It calls no database APIs and changes no user identity or business data.
+- The recovery callback now uses one `NextResponse` for PKCE session cookies and redirect, with private/no-store caching. Supabase SSR's cookie adapter writes exchanged session cookies directly to that response. Callback destinations stay restricted, and expired, reused, or cross-browser codes receive the recovery-link guidance.
+- Root cause of current recovery lockout: repeated email requests reached Supabase Auth's email/IP limits. The built-in provider allows two Auth emails per project per hour; recovery links also use single-use PKCE codes, valid for five minutes, tied to the requesting browser's verifier. Do not keep requesting emails while the limit is active.
+- The Admin API procedure was not run because no administrative key, owner ID/email confirmation, or new password was supplied. Normal mail recovery and owner login remain live-unverified.
+- After callback and script changes, `npm test` (18 tests), lint, strict TypeScript, `node --check scripts/reset-owner-password.mjs`, and `git diff --check` pass. Production build is currently blocked before application compilation because this environment cannot fetch the existing Geist font from Google Fonts.
+- No database records, RLS settings, or migrations were changed. Migration 005 was not executed.
+
 ## Phase 2-3 Verification Blocker
 
 - Phase 2 master-data and Phase 3 stock source implementations are present in the worktree.
@@ -83,7 +105,7 @@ Last updated: 2026-12-09
 - The user reports successful manual execution of all four migration files and a verification result containing 82 permission rows. The raw permission output and SQL catalog results are not available in this workspace.
 - Remaining verification requires read-only SQL checks for profile/settings rows, RLS policies, effective table privileges/default ACLs, and migration history. Do not reapply existing migrations.
 - Existing local application returns HTTP 307 to `/login` for unauthenticated `/dashboard`, `/dashboard/customers`, and `/dashboard/invoices` requests.
-- `npm run lint`, `npm run typecheck`, `npm test` (10 tests), `npm run build`, and `git diff --check` pass after the current Phase 4 billing math changes.
+- `npm run lint`, `npm run typecheck`, `npm test` (18 tests), `npm run build`, and `git diff --check` pass after the authentication changes.
 
 ## Database Security Follow-up
 
@@ -98,7 +120,7 @@ Last updated: 2026-12-09
 - Daily-entry creation, invoice draft creation/duplication/consolidation, and daily-entry cancellation use atomic RPCs instead of direct table mutations. Invoice totals and daily-entry subtotals are computed using PostgreSQL `NUMERIC`.
 - Migration 005 has failed in SQL Editor once. Its applied/rolled-back state is unknown pending the consolidated read-only preflight in [supabase/verify_security_hardening_preflight.sql](./supabase/verify_security_hardening_preflight.sql). The user's preflight confirms `postgres` can alter its own defaults; CREATEROLE, helper-role membership options, and object ownership/grants still need live confirmation. Unsafe `supabase_admin` defaults remain an execution blocker until remediated by an authorized role.
 - Existing `202612080004` contained a `finalize_invoice` update referencing a nonexistent `daily_entry_items.updated_at` column. The unapplied security migration replaces this function without that statement; production behavior remains unverified until the migration is applied and tested.
-- Focused money tests, all 10 unit tests, lint, strict TypeScript, production build, and `git diff --check` pass after the current source edits. `psql` and live SQL Editor access are unavailable here; PostgreSQL execution, RPC authorization, and post-migration privileges remain unverified.
+- Focused money tests, all 13 unit tests, lint, strict TypeScript, production build, and `git diff --check` pass after the current source edits. `psql` and live SQL Editor access are unavailable here; PostgreSQL execution, RPC authorization, and post-migration privileges remain unverified.
 - No migration history was repaired because the Supabase CLI and SQL Editor database access are unavailable here. Do not reapply migrations `202612080001` through `202612080004`.
 
 ## Phase 4 Billing Arithmetic Update
@@ -107,7 +129,18 @@ Last updated: 2026-12-09
 - Form submissions preserve quantity/rate decimals as strings; server actions validate their decimal precision and pass exact strings into the atomic database RPCs.
 - Print and PDF invoice rendering format monetary values and rates from their original decimal strings, avoiding `Number()` conversions on financial values.
 - The Zara Boys fixture still passes exactly at Rs. 488,764. The repeated sub-cent rounding test verifies each source line is rounded before consolidation.
-- These are locally validated code changes only. They do not verify live persistence, PDF output against the Rashid Press reference, or the PKR 218,056 combined statement acceptance test.
+- The Zara Boys PKR 488,764 fixture and the Rashid Press four-bill PKR 218,056 statement are both covered by automated local acceptance tests. Live persistence and visual comparison to the Rashid Press reference remain unverified.
+
+## Phase 4 Combined Statement and Invoice Update
+
+- Combined statements now list finalized saved invoices only. The picker disables output when bills from multiple customers are selected.
+- Print and PDF routes validate the full requested ID set, preserve the requested order, reject duplicate IDs, require finalized bills, and prevent mixed-customer statements. These routes only read saved invoice data; statement generation and reprinting do not call financial or stock mutation actions.
+- Direct and consolidated invoice forms lock submission synchronously and disable save/print controls while saving, preventing accidental duplicate draft creation from repeated clicks.
+- Added local acceptance coverage proving the four saved Rashid Press bill fixture totals Rs. 218,056, with rejection cases for duplicate, unavailable, draft, and mixed-customer selections.
+- Individual invoice print and PDF now show both subtotal and grand total from persisted exact decimal values.
+- Vitest now includes `.tsx` tests, and its runner-based config loader avoids an esbuild path access failure in this Windows workspace. The PDF acceptance test validates the generated document in memory without leaving an artifact in the project.
+- Restored buildability of the pre-existing worktree by removing dangling syntax after the Settings page component and disambiguating the dashboard's computed expense total variable.
+- This update is local source and fixture validation only. It does not verify live invoice retrieval, final printed output, physical printers, or the inaccessible reference Netlify page.
 
 ## Phases 5-8
 
@@ -115,10 +148,10 @@ Phase 2-4 source code exists; live database behavior remains unverified. Phase 5
 
 ## Latest Completed Task
 
-- Replaced client-side daily-entry and direct-invoice financial preview arithmetic with integer-minor-unit calculations.
-- Preserved decimal input strings through Server Actions and rendered print/PDF totals without converting financial values to JavaScript `Number`.
-- Full tests (10), lint, strict TypeScript, production build, and whitespace validation pass.
-- Centralized expense management remains a required roadmap item and remains unimplemented; Phase 5 has not started.
+- Added the terminal-only, one-time Admin API owner password reset and repaired PKCE callback cookie handling.
+- Added Auth email normalization and safe rate-limit messaging; preserved hidden password visibility controls and owner-only profile checks.
+- `npm test` (18), lint, strict TypeScript, script syntax, and whitespace checks pass. Production build is blocked by unavailable Google Fonts network access before app compilation.
+- Supabase Admin reset and regular recovery have not been run against the live project. No database migrations were applied; Phase 5 has not started.
 
 ## Blockers
 

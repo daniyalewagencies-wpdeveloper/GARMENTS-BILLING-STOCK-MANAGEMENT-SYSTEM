@@ -22,7 +22,7 @@ export default async function DashboardPage() {
   const totalBilled = activeInvoices.reduce((sum, invoice) => sum + parseMoneyMinor(String(invoice.grand_total)), BigInt(0));
   const outstanding = activeInvoices.reduce((sum, invoice) => sum + parseMoneyMinor(String(invoice.remaining_balance)), BigInt(0));
   const received = paymentRows.filter((payment) => payment.status === "Active").reduce((sum, payment) => sum + parseMoneyMinor(String(payment.amount)), BigInt(0));
-  const expenses = expenseRows.filter((expense) => expense.status === "Active").reduce((sum, expense) => sum + parseMoneyMinor(String(expense.amount)), BigInt(0));
+  const expenseTotal = expenseRows.filter((expense) => expense.status === "Active").reduce((sum, expense) => sum + parseMoneyMinor(String(expense.amount)), BigInt(0));
   const receivedStock = lotRows.reduce((sum, lot) => sum + Number(lot.received_quantity), 0);
   const usedStock = lotRows.reduce((sum, lot) => sum + Number(lot.used_quantity), 0);
   const availableStock = receivedStock - usedStock;
@@ -60,7 +60,7 @@ export default async function DashboardPage() {
           ["Actual billed", formatPkr(totalBilled)],
           ["Payments received", formatPkr(received)],
           ["Outstanding balance", formatPkr(outstanding)],
-          ["Active expenses", formatPkr(expenses)],
+          ["Active expenses", formatPkr(expenseTotal)],
           ["Unbilled entries", String(dailyEntries.data?.length || 0)],
           ["Boriyan received", receivedStock.toLocaleString("en-PK")],
           ["Boriyan used", usedStock.toLocaleString("en-PK")],

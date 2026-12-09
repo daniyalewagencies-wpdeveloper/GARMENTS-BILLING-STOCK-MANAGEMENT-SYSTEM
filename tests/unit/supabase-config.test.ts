@@ -15,7 +15,7 @@ describe("hasSupabaseConfig", () => {
 
   it("returns true only when URL and anon key are both present", () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "browser-safe-test-key";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "sb_publishable_test_key";
     expect(hasSupabaseConfig()).toBe(true);
   });
 });

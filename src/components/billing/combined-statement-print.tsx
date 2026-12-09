@@ -1,6 +1,7 @@
 "use client";
 
 import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
+import Link from "next/link";
 
 export type CombinedStatementPrintInvoice = {
   id: string;
@@ -31,7 +32,7 @@ export function CombinedStatementPrint({
     <main className={thermal ? "thermal-print" : "a4-print"} data-layout={layout}>
       <div className="print-toolbar">
         <button type="button" onClick={() => window.print()}>Print / Save PDF</button>
-        <a className="print-toolbar-link" href="/dashboard/invoices">Back to invoices</a>
+        <Link className="print-toolbar-link" href="/dashboard/invoices">Back to invoices</Link>
       </div>
       <div className="print-document">
         <header className="print-header">

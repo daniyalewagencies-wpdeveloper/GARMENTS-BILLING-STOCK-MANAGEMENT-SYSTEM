@@ -55,6 +55,8 @@ Phase 2-4 source implementation is present. Current work is completing Phase 4 p
    Recommended owner setup:
    - In Supabase, open Authentication, then URL Configuration.
    - Add `http://localhost:3000/auth/callback` for local password recovery callbacks and the production callback URL when deployed.
+   - For local password recovery, set the Supabase Site URL to `http://localhost:3000`. In production, set it to the canonical `https://<your-domain>` and add `https://<your-domain>/auth/callback` to the redirect allow list. Add preview domains only if recovery links will be used from previews. `NEXT_PUBLIC_SITE_URL` can be set per deployment; the application also accepts `NEXT_PUBLIC_VERCEL_URL` when it is the active deployment host.
+   - In Authentication → Email Templates, confirm the Password Recovery template uses Supabase's confirmation link (`{{ .ConfirmationURL }}`) so the PKCE code reaches `/auth/callback`.
    - Disable public sign-up in Authentication settings under Providers/Email.
    - Open Authentication, then Users.
    - Add the owner manually with email and a strong initial password.
@@ -74,6 +76,20 @@ Phase 2-4 source implementation is present. Current work is completing Phase 4 p
 - Never commit `.env.local`.
 - The browser-safe anon key is not an administrator credential.
 - Live database and authentication verification require real Supabase credentials.
+
+## One-Time Local Owner Password Recovery
+
+Use this procedure only to restore the existing owner's access when normal recovery is rate-limited or unavailable. It changes only the existing Supabase Auth user's password; it does not create a user or call database APIs.
+
+1. In Supabase Dashboard, open the project whose URL is configured in `.env.local`. Confirm its project ref and open **Settings → API Keys**. Copy that project's `sb_secret_...` key (preferred) or legacy `service_role` key.
+2. Open `.env.local` in a local editor and add `SUPABASE_SECRET_KEY=sb_secret_...`. Keep the value on this local server-side variable only; never prefix it with `NEXT_PUBLIC_`, paste it into a command, or commit the file. `.env.local` is ignored by Git.
+3. In **Authentication → Users**, copy the existing owner's exact email and UUID. Do not create another user.
+4. Open PowerShell in this project directory and run `node scripts/reset-owner-password.mjs`.
+5. Type the project ref shown in the Supabase Dashboard, the existing owner's email and UUID, then the displayed `RESET <project-ref>/<user-id>` confirmation. The script fetches that user with the Auth Admin API and checks both identity fields before it accepts a password.
+6. Enter and confirm the new password at the masked terminal prompts. The script calls `auth.admin.updateUserById` for that existing UUID and verifies the returned email and UUID. It does not print or save the password or key. A local ignored marker prevents a second successful execution.
+7. Remove `SUPABASE_SECRET_KEY` from `.env.local` immediately, then sign in to the application using the existing owner email and new password. Never run this procedure with the Supabase server online or from a public endpoint; it is a local CLI script.
+
+The script refuses a non-interactive terminal, an unexpected project URL/key format, a project-ref mismatch, or an email/UUID mismatch. It accepts the new Supabase secret key or legacy service-role key because both are authorized for the Auth Admin API. It uses no database operation, so business records and RLS configuration are untouched.
 
 ## Commands
 
