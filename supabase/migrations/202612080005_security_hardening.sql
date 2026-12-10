@@ -1,14 +1,26 @@
 begin;
 
 do $verify_role_creation_privilege$
+declare
+  v_helper pg_roles%rowtype;
+  v_has_helper boolean;
+  v_needs_role_admin boolean;
 begin
-  if not exists (
-    select 1
-    from pg_roles
-    where rolname = current_user
-      and (rolsuper or rolcreaterole)
+  select * into v_helper from pg_roles where rolname='mnd_data_mutator';
+  v_has_helper := found;
+  v_needs_role_admin := not v_has_helper
+    or v_helper.rolcanlogin
+    or v_helper.rolinherit
+    or v_helper.rolsuper
+    or v_helper.rolcreatedb
+    or v_helper.rolcreaterole
+    or v_helper.rolreplication
+    or v_helper.rolbypassrls;
+
+  if v_needs_role_admin and not exists (
+    select 1 from pg_roles where rolname=current_user and (rolsuper or rolcreaterole)
   ) then
-    raise exception 'migration requires CREATEROLE to provision and harden mnd_data_mutator';
+    raise exception 'mnd_data_mutator is absent or not hardened; a Supabase role administrator must provision it as NOLOGIN, NOINHERIT, NOBYPASSRLS, or run this migration with CREATEROLE';
   end if;
 end;
 $verify_role_creation_privilege$;
@@ -20,6 +32,11 @@ begin
   if not exists (
     select 1 from pg_roles where rolname = 'mnd_data_mutator'
   ) then
+    -- Ask PostgreSQL itself for SET-only creator membership (16+).
+    -- The bootstrap grant supplies ADMIN; never grant ADMIN back to ourselves.
+    if current_setting('server_version_num')::integer >= 160000 then
+      perform set_config('createrole_self_grant','set',true);
+    end if;
     execute 'create role mnd_data_mutator nologin noinherit nobypassrls';
     v_created := true;
   end if;
@@ -39,12 +56,19 @@ begin
       raise exception 'pre-existing mnd_data_mutator requires ADMIN OPTION for the current migration role; review membership before retrying';
     end if;
 
-    execute format(
-      'grant mnd_data_mutator to %I with admin true, set true, inherit false',
-      current_user
-    );
-  elsif v_created or exists (
-    select 1 from pg_roles where rolname = current_user and rolsuper
+    -- PostgreSQL 16+ creates a bootstrap-granted ADMIN membership automatically.
+    -- Do not grant ADMIN back to the creator: that creates a grant cycle (0LP01).
+    -- Add only a separate, non-inheriting SET membership when needed.
+    if not pg_has_role(current_user, 'mnd_data_mutator', 'SET') then
+      raise exception 'Existing helper has no SET membership. Do not self-grant or drop it. Have the managed role administrator repair its membership before continuing.';
+    end if;
+    if pg_has_role(current_user, 'mnd_data_mutator', 'USAGE')
+       and not exists (select 1 from pg_roles where rolname=current_user and rolsuper) then
+      raise exception 'migration role must not inherit helper privileges; review its memberships';
+    end if;
+  elsif not exists (select 1 from pg_auth_members where roleid=(select oid from pg_roles where rolname='mnd_data_mutator') and member=(select oid from pg_roles where rolname=current_user) and admin_option) and exists (
+    select 1 from pg_roles
+    where rolname = current_user and (rolsuper or rolcreaterole)
   ) then
     execute format(
       'grant mnd_data_mutator to %I with admin option',
@@ -87,7 +111,7 @@ begin
     where roleid = v_helper_oid
       and member = v_current_oid
       and admin_option
-  ) then
+  ) and not exists (select 1 from pg_roles where rolname=current_user and rolsuper) then
     raise exception 'current role needs ADMIN OPTION membership on mnd_data_mutator for function ownership transfers';
   end if;
 
@@ -101,14 +125,14 @@ begin
        )'
       into strict v_has_required_membership_options
       using v_helper_oid, v_current_oid;
-    if not v_has_required_membership_options then
+    if not v_has_required_membership_options and not exists (select 1 from pg_roles where rolname=current_user and rolsuper) then
       raise exception 'current role needs SET OPTION and NO INHERIT membership on mnd_data_mutator for function ownership transfers';
     end if;
   end if;
 end;
 $verify_mutator_membership$;
 
-revoke mnd_data_mutator from anon, authenticated;
+-- Do not attempt to revoke managed-role memberships here. The following guard rejects any unsafe membership.
 do $verify_api_membership$
 begin
   if pg_has_role('anon', 'mnd_data_mutator', 'MEMBER')
@@ -117,10 +141,36 @@ begin
   end if;
 end;
 $verify_api_membership$;
-alter role mnd_data_mutator nologin noinherit nocreatedb nocreaterole noreplication nobypassrls;
+do $harden_mutator_role$
+begin
+  if exists (
+    select 1 from pg_roles
+    where rolname='mnd_data_mutator'
+      and (rolcanlogin or rolinherit or rolsuper or rolcreatedb
+        or rolcreaterole or rolreplication or rolbypassrls)
+  ) then
+    if not exists (
+      select 1 from pg_roles where rolname=current_user and (rolsuper or rolcreaterole)
+    ) then
+      raise exception 'mnd_data_mutator exists but is not hardened; a Supabase role administrator must set NOLOGIN, NOINHERIT and NOBYPASSRLS before retrying';
+    end if;
+    alter role mnd_data_mutator nologin noinherit nocreatedb nocreaterole noreplication nobypassrls;
+  end if;
+end;
+$harden_mutator_role$;
 grant usage on schema public to mnd_data_mutator;
-grant usage on schema auth to mnd_data_mutator;
-grant execute on function auth.uid() to mnd_data_mutator;
+-- Supabase reserves auth-schema grants. postgres has USAGE but no grant option.
+-- The private invoker helper mirrors auth.uid()'s verified JWT-claim expression.
+create schema if not exists mnd_private;
+revoke all on schema mnd_private from public,anon,authenticated;
+grant usage on schema mnd_private to mnd_data_mutator;
+create or replace function mnd_private.request_uid() returns uuid
+language sql stable security invoker set search_path=pg_catalog as $$
+ select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),
+ (nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'))::uuid
+$$;
+revoke all on function mnd_private.request_uid() from public,anon,authenticated;
+grant execute on function mnd_private.request_uid() to mnd_data_mutator;
 
 alter default privileges for role postgres
   revoke all privileges on tables from public, anon, authenticated;
@@ -141,67 +191,67 @@ alter table public.invoice_entry_links
 drop policy if exists "mnd_data_mutator_owner_all" on public.business_settings;
 create policy "mnd_data_mutator_owner_all" on public.business_settings
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.document_sequences;
 create policy "mnd_data_mutator_owner_all" on public.document_sequences
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_insert" on public.audit_logs;
 create policy "mnd_data_mutator_owner_insert" on public.audit_logs
   for insert to mnd_data_mutator
-  with check (owner_id = auth.uid());
+  with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.customers;
 create policy "mnd_data_mutator_owner_all" on public.customers
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.brands;
 create policy "mnd_data_mutator_owner_all" on public.brands
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.customer_brands;
 create policy "mnd_data_mutator_owner_all" on public.customer_brands
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.services;
 create policy "mnd_data_mutator_owner_all" on public.services
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.customer_service_rates;
 create policy "mnd_data_mutator_owner_all" on public.customer_service_rates
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.stock_lots;
 create policy "mnd_data_mutator_owner_all" on public.stock_lots
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.stock_movements;
 create policy "mnd_data_mutator_owner_all" on public.stock_movements
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.daily_entries;
 create policy "mnd_data_mutator_owner_all" on public.daily_entries
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.daily_entry_items;
 create policy "mnd_data_mutator_owner_all" on public.daily_entry_items
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.invoices;
 create policy "mnd_data_mutator_owner_all" on public.invoices
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.invoice_items;
 create policy "mnd_data_mutator_owner_all" on public.invoice_items
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.invoice_entry_links;
 create policy "mnd_data_mutator_owner_all" on public.invoice_entry_links
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 drop policy if exists "mnd_data_mutator_owner_all" on public.ledger_entries;
 create policy "mnd_data_mutator_owner_all" on public.ledger_entries
   for all to mnd_data_mutator
-  using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+  using (owner_id = mnd_private.request_uid()) with check (owner_id = mnd_private.request_uid());
 
 create or replace function public.create_daily_entry(
   p_entry jsonb,
@@ -213,7 +263,7 @@ security definer
 set search_path = pg_catalog
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_customer_id uuid;
   v_brand_id uuid;
   v_stock_lot_id uuid;
@@ -294,7 +344,7 @@ begin
       raise exception 'service is required';
     end if;
     v_quantity := nullif(v_item->>'quantity', '')::numeric;
-    if v_quantity is null or v_quantity <= 0 then
+    if v_quantity is null or v_quantity = 'NaN'::numeric or v_quantity <= 0 then
       raise exception 'quantity must be positive';
     end if;
 
@@ -316,7 +366,7 @@ begin
     end if;
     if v_requested_rate_source = 'override' then
       v_rate := nullif(v_item->>'override_rate', '')::numeric;
-      if v_rate is null or v_rate < 0 then
+      if v_rate is null or v_rate = 'NaN'::numeric or v_rate < 0 then
         raise exception 'override rate must be non-negative';
       end if;
       v_rate_source := 'override';
@@ -364,7 +414,7 @@ security definer
 set search_path = pg_catalog
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_customer_id uuid;
   v_brand_id uuid;
   v_stock_lot_id uuid;
@@ -592,7 +642,7 @@ begin
         raise exception 'service is required';
       end if;
       v_quantity := nullif(v_item->>'quantity', '')::numeric;
-      if v_quantity is null or v_quantity <= 0 then
+      if v_quantity is null or v_quantity = 'NaN'::numeric or v_quantity <= 0 then
         raise exception 'quantity must be positive';
       end if;
       select * into v_service
@@ -612,7 +662,7 @@ begin
       end if;
       if v_requested_rate_source = 'override' then
         v_rate := nullif(v_item->>'override_rate', '')::numeric;
-        if v_rate is null or v_rate < 0 then
+        if v_rate is null or v_rate = 'NaN'::numeric or v_rate < 0 then
           raise exception 'override rate must be non-negative';
         end if;
         v_rate_source := 'override';
@@ -658,7 +708,7 @@ security definer
 set search_path = pg_catalog
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
 begin
   if v_owner is null then
     raise exception 'authentication required';
@@ -690,7 +740,7 @@ security definer
 set search_path = pg_catalog
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_invoice public.invoices%rowtype;
   v_sequence bigint;
   v_prefix text;
@@ -727,7 +777,7 @@ begin
 
   select coalesce(invoice_prefix, 'INV-') into v_prefix
   from public.business_settings where owner_id = v_owner;
-  v_number := v_prefix || lpad(v_sequence::text, 6, '0');
+  v_number := coalesce(v_prefix,'INV-') || lpad(v_sequence::text, 6, '0');
 
   update public.invoices
   set invoice_number = v_number, lifecycle_status = 'Finalized',
@@ -860,7 +910,8 @@ grant select on table
   public.daily_entry_items,
   public.invoices,
   public.invoice_items,
-  public.invoice_entry_links
+  public.invoice_entry_links,
+  public.ledger_entries
   to mnd_data_mutator;
 
 grant insert, update on table
@@ -898,6 +949,30 @@ revoke all on function public.create_daily_entry(jsonb,jsonb) from public, anon,
 revoke all on function public.save_draft_invoice(jsonb,jsonb,uuid[],uuid) from public, anon, authenticated;
 revoke all on function public.cancel_daily_entry(uuid) from public, anon, authenticated;
 
+-- Grant RPC access before transferring ownership: the migration role does not inherit the helper.
+grant execute on function public.receive_stock(uuid,uuid,date,integer,text,text,text,text,text) to authenticated;
+grant execute on function public.record_stock_usage(uuid,date,integer,text,text) to authenticated;
+grant execute on function public.finalize_invoice(uuid) to authenticated;
+grant execute on function public.cancel_invoice(uuid,text) to authenticated;
+grant execute on function public.create_daily_entry(jsonb,jsonb) to authenticated;
+grant execute on function public.save_draft_invoice(jsonb,jsonb,uuid[],uuid) to authenticated;
+grant execute on function public.cancel_daily_entry(uuid) to authenticated;
+
+-- Rewrite baseline definer candidates while the migration role still owns them.
+do $rewrite_baseline_uid$
+declare f text;
+begin
+  foreach f in array array[
+    'public.receive_stock(uuid,uuid,date,integer,text,text,text,text,text)',
+    'public.record_stock_usage(uuid,date,integer,text,text)',
+    'public.cancel_invoice(uuid,text)'
+  ] loop
+    execute replace(pg_get_functiondef(to_regprocedure(f)), 'auth.uid()', 'mnd_private.request_uid()');
+  end loop;
+end;
+$rewrite_baseline_uid$;
+revoke all on function public.handle_new_auth_user() from public,anon,authenticated;
+
 grant create on schema public to mnd_data_mutator;
 
 alter function public.receive_stock(uuid,uuid,date,integer,text,text,text,text,text) security definer;
@@ -916,14 +991,6 @@ alter function public.create_daily_entry(jsonb,jsonb) owner to mnd_data_mutator;
 alter function public.save_draft_invoice(jsonb,jsonb,uuid[],uuid) owner to mnd_data_mutator;
 alter function public.cancel_daily_entry(uuid) owner to mnd_data_mutator;
 revoke create on schema public from mnd_data_mutator;
-
-grant execute on function public.receive_stock(uuid,uuid,date,integer,text,text,text,text,text) to authenticated;
-grant execute on function public.record_stock_usage(uuid,date,integer,text,text) to authenticated;
-grant execute on function public.finalize_invoice(uuid) to authenticated;
-grant execute on function public.cancel_invoice(uuid,text) to authenticated;
-grant execute on function public.create_daily_entry(jsonb,jsonb) to authenticated;
-grant execute on function public.save_draft_invoice(jsonb,jsonb,uuid[],uuid) to authenticated;
-grant execute on function public.cancel_daily_entry(uuid) to authenticated;
 
 do $verify_privileges$
 declare
@@ -1016,24 +1083,25 @@ begin
     raise exception 'API roles or PUBLIC retain unsafe postgres public-schema default privileges';
   end if;
 
+  -- Supabase reserves supabase_admin default ACLs. They apply only to objects
+  -- created by that managed role, not objects created by postgres migrations.
+  -- Keep application tables owned by the project migration role; harden
+  -- postgres defaults above and validate effective grants on these tables.
   if exists (
     select 1
-    from pg_default_acl d
-    join pg_roles creator on creator.oid = d.defaclrole
-    cross join lateral aclexplode(d.defaclacl) acl
-    left join pg_roles grantee on grantee.oid = acl.grantee
-    where (
-        d.defaclnamespace = 0
-        or d.defaclnamespace = 'public'::regnamespace
+    from pg_class relation
+    join pg_roles owner_role on owner_role.oid=relation.relowner
+    where relation.relnamespace='public'::regnamespace
+      and relation.relname in (
+        'profiles','business_settings','document_sequences','audit_logs',
+        'customers','brands','customer_brands','services','customer_service_rates',
+        'stock_lots','stock_movements','daily_entries','daily_entry_items',
+        'invoices','invoice_items','invoice_entry_links','ledger_entries',
+        'audit_logs_id_seq'
       )
-      and d.defaclobjtype in ('r', 'S', 'f')
-      and creator.rolname = 'supabase_admin'
-      and (
-        grantee.rolname in ('anon', 'authenticated')
-        or acl.grantee = 0
-      )
+      and owner_role.rolname='supabase_admin'
   ) then
-    raise exception 'unsafe supabase_admin default ACLs remain; an authorized administrator must revoke API/PUBLIC defaults before this migration can complete';
+    raise exception 'application business tables must not be owned by the managed supabase_admin role';
   end if;
 
   foreach v_function in array array[
@@ -1102,7 +1170,7 @@ begin
     where roleid = (select oid from pg_roles where rolname = 'mnd_data_mutator')
       and member = (select oid from pg_roles where rolname = current_user)
       and admin_option
-  ) then
+  ) and not exists (select 1 from pg_roles where rolname=current_user and rolsuper) then
     raise exception 'trusted migration role must retain ADMIN OPTION on mnd_data_mutator';
   end if;
   if exists (

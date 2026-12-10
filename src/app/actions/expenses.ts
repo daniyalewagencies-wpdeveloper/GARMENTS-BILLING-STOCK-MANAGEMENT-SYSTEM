@@ -54,6 +54,7 @@ export async function recordExpense(formData: FormData) {
   });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/expenses");
+  revalidatePath("/dashboard/salaries");
   revalidatePath("/dashboard/reports");
   revalidatePath("/dashboard");
 }
@@ -69,6 +70,7 @@ export async function reverseExpense(formData: FormData) {
   });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/expenses");
+  revalidatePath("/dashboard/salaries");
   revalidatePath("/dashboard/reports");
   revalidatePath("/dashboard");
 }

@@ -18,7 +18,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
 }
 
 button,
@@ -195,6 +195,62 @@ textarea {
     margin: 8px 0;
     font-size: 16px;
   }
+  .combined-statement-header {
+    margin-bottom: 18px;
+    text-align: center;
+  }
+  .combined-statement-header h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .combined-statement-header p {
+    margin: 3px 0 0;
+    color: #64748b;
+    font-size: 10px;
+  }
+  .combined-job {
+    margin-bottom: 12px;
+    break-inside: avoid;
+  }
+  .combined-job h2 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .combined-statement-document .print-table th {
+    background: #e2e8f0;
+  }
+  .combined-statement-document .print-table th:first-child,
+  .combined-statement-document .print-table td:first-child {
+    text-align: left;
+  }
+  .combined-statement-document .print-table th:nth-child(2),
+  .combined-statement-document .print-table td:nth-child(2) {
+    text-align: center;
+  }
+  .combined-statement-document .print-table th:last-child,
+  .combined-statement-document .print-table td:last-child {
+    text-align: right;
+  }
+  .combined-bill-total td {
+    background: #f1f5f9;
+    font-weight: 700;
+  }
+  .combined-grand-total {
+    display: flex;
+    justify-content: space-between;
+    border: 1px solid #64748b;
+    background: #dbe4ec;
+    padding: 9px;
+    font-size: 14px;
+  }
+  .combined-statement-note {
+    margin-top: 12px;
+    color: #64748b;
+    font-size: 10px;
+    text-align: center;
+  }
   .print-meta {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -261,11 +317,11 @@ textarea {
     margin: 10mm;
   }
   @page receipt-58 {
-    size: 58mm auto;
+    size: auto;
     margin: 2mm;
   }
   @page receipt-80 {
-    size: 80mm auto;
+    size: auto;
     margin: 2mm;
   }
   .print-toolbar {
@@ -303,6 +359,10 @@ textarea {
   .print-header {
     break-after: avoid;
   }
+  .combined-statement-header,
+  .combined-job h2 {
+    break-after: avoid;
+  }
   .print-brand {
     margin-top: 12mm;
   }
@@ -318,4 +378,38 @@ textarea {
   html {
     @apply font-sans;
   }
+}
+
+/* Preserve document formatting on the physical page, not only on screen. */
+@media screen {
+ .a4-print {width:min(100%,210mm);min-height:0;}
+ .thermal-print {padding:10px;}
+}
+@media print {
+ body:has(.a4-print,.thermal-print) [data-app-chrome] {display:none!important;}
+ body:has(.a4-print,.thermal-print) [data-app-workspace],body:has(.a4-print,.thermal-print) [data-app-content] {padding:0!important;margin:0!important;max-width:none!important;background:white!important;}
+ body:has(.a4-print,.thermal-print),body:has(.a4-print,.thermal-print) [data-app-shell] {background:white!important;min-height:0!important;}
+ .combined-statement-document {color:#111;font-family:Arial,sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact;}
+ .combined-statement-header{text-align:center;margin-bottom:14px;}
+ .combined-statement-header h1{font-size:20px;font-weight:700;}
+ .combined-statement-header p{font-size:10px;color:#475569;}
+ .combined-job{margin-bottom:10px;}
+ .combined-job h2{font-size:12px;font-weight:700;break-after:avoid;}
+ .combined-statement-document .print-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11px;}
+ .combined-statement-document .print-table th,.combined-statement-document .print-table td{padding:4px;border-bottom:1px solid #dbe3ec;overflow-wrap:anywhere;}
+ .combined-statement-document .print-table th{background:#e2e8f0;}
+ .combined-statement-document .print-table th:first-child,.combined-statement-document .print-table td:first-child{text-align:left;width:44%;}
+ .combined-statement-document .print-table th:nth-child(2),.combined-statement-document .print-table td:nth-child(2){text-align:center;}
+ .combined-statement-document .print-table th:last-child,.combined-statement-document .print-table td:last-child{text-align:right;}
+ .combined-bill-total td{background:#f1f5f9;font-weight:700;}
+ .combined-grand-total{display:flex;justify-content:space-between;gap:4px;align-items:center;border:1px solid #64748b;background:#dbe4ec;padding:8px;font-weight:700;break-inside:avoid;}
+ .combined-grand-total strong{overflow-wrap:anywhere;}
+ .combined-statement-note,.print-brand{text-align:center;font-size:9px;color:#475569;}
+ .thermal-print .combined-statement-header h1{font-size:13px;}
+ .thermal-print .combined-job h2{font-size:9px;}
+ .thermal-print .combined-statement-document .print-table{font-size:8px;}
+ .thermal-print .combined-statement-document .print-table th,.thermal-print .combined-statement-document .print-table td{padding:2px 1px;}
+ .thermal-print .combined-grand-total{padding:3px;font-size:9px;}
+ .thermal-print[data-layout="58"]{width:54mm!important;}
+ .thermal-print[data-layout="80"]{width:76mm!important;}
 }

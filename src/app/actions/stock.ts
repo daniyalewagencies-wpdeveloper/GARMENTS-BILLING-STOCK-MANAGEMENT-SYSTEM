@@ -28,6 +28,8 @@ export async function receiveStock(formData: FormData) {
   revalidatePath("/dashboard/stock");
   revalidatePath("/dashboard/stock/lots");
   revalidatePath("/dashboard/stock/history");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/reports");
 }
 
 export async function recordStockUsage(formData: FormData) {
@@ -49,4 +51,6 @@ export async function recordStockUsage(formData: FormData) {
   revalidatePath("/dashboard/stock");
   revalidatePath("/dashboard/stock/lots");
   revalidatePath("/dashboard/stock/history");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/reports");
 }

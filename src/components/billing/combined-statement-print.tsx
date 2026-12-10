@@ -10,63 +10,48 @@ export type CombinedStatementPrintInvoice = {
   invoice_date: string;
   customer_name_snapshot: string;
   brand_name_snapshot: string;
+  style_number: string | null;
   subtotal: number | string;
+  items: Array<{ service_name_snapshot: string; quantity: number | string; rate: number | string; amount: number | string }>;
 };
 
 export function CombinedStatementPrint({
   invoices,
-  settings,
-  layout,
 }: {
   invoices: CombinedStatementPrintInvoice[];
-  settings: { business_name: string | null; phone: string | null; address: string | null } | null;
-  layout: "a4" | "58" | "80";
 }) {
-  const total = invoices.reduce(
-    (sum, invoice) => sum + parseMoneyMinor(String(invoice.subtotal)),
-    BigInt(0),
-  );
-  const thermal = layout !== "a4";
-
+  const total = invoices.reduce((sum, invoice) => sum + parseMoneyMinor(String(invoice.subtotal)), BigInt(0));
   return (
-    <main className={thermal ? "thermal-print" : "a4-print"} data-layout={layout}>
+    <main className="a4-print">
       <div className="print-toolbar">
         <button type="button" onClick={() => window.print()}>Print / Save PDF</button>
         <Link className="print-toolbar-link" href="/dashboard/invoices">Back to invoices</Link>
       </div>
-      <div className="print-document">
-        <header className="print-header">
-          <h1>{settings?.business_name || "Garments Billing & Stock Management"}</h1>
-          {settings?.phone ? <p>{settings.phone}</p> : null}
-          {settings?.address ? <p>{settings.address}</p> : null}
-          <h2>COMBINED BILL STATEMENT</h2>
+      <div className="print-document combined-statement-document">
+        <header className="combined-statement-header">
+          <h1>RASHID PRESS</h1>
+          <p>CONSOLIDATED BILL STATEMENT</p>
         </header>
-        <table className="print-table">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Bill / Invoice</th>
-              <th>Date</th>
-              <th>Customer</th>
-              <th>Subtotal</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoices.map((invoice, index) => (
-              <tr key={invoice.id}>
-                <td>{index + 1}</td>
-                <td>{invoice.invoice_number || invoice.internal_reference}</td>
-                <td>{invoice.invoice_date}</td>
-                <td>{invoice.customer_name_snapshot}</td>
-                <td>{formatPkr(parseMoneyMinor(String(invoice.subtotal)))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <section className="print-summary">
-          <p><span>Individual bills</span><strong>{invoices.length}</strong></p>
-          <p><span>Combined grand total</span><strong>{formatPkr(total)}</strong></p>
-        </section>
+        {invoices.map((invoice, index) => (
+          <section className="combined-job" key={invoice.id}>
+            <h2>{index + 1}. {invoice.brand_name_snapshot}{invoice.style_number ? ` ${invoice.style_number}` : ""} — {invoice.customer_name_snapshot}</h2>
+            <table className="print-table">
+              <thead><tr><th>Description</th><th>Calculation</th><th>Amount</th></tr></thead>
+              <tbody>
+                {invoice.items.map((item, itemIndex) => (
+                  <tr key={`${invoice.id}-${itemIndex}`}>
+                    <td>{item.service_name_snapshot}</td>
+                    <td className="combined-calculation">{String(item.quantity)} × {String(item.rate)}</td>
+                    <td>{formatPkr(parseMoneyMinor(String(item.amount)))}</td>
+                  </tr>
+                ))}
+                <tr className="combined-bill-total"><td>Bill Total</td><td></td><td>{formatPkr(parseMoneyMinor(String(invoice.subtotal)))}</td></tr>
+              </tbody>
+            </table>
+          </section>
+        ))}
+        <section className="combined-grand-total"><span>GRAND TOTAL</span><strong>{formatPkr(total)}</strong></section>
+        <p className="combined-statement-note">Prepared from saved bills. Amounts are shown as written/calculated.</p>
       </div>
       <footer className="print-brand">Developed by M&amp;D Technologies</footer>
     </main>

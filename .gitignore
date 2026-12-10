@@ -23,15 +23,31 @@
 # misc
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
 
 # debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+*.log
+*.tmp
+*.temp
+*.swp
+*~
 
 # env files (can opt-in for committing if needed)
 .env*
+!.env.example
+!.env.*.example
+
+# Local package-manager credentials
+/.npmrc
+/.netrc
+.pgpass
+pgpass.conf
 
 # one-time local owner password reset completion marker
 .owner-password-reset.done
@@ -42,3 +58,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local database backups and private release verification artifacts
+/backups/
+/database-backups/
+*.dump
+*.dump.gz
+*.sql.gz
+*.backup
+/production-release-evidence.json
+/backup-evidence.json
+/database-verification.json
+/supabase/private-results/
+/supabase/verification-results/

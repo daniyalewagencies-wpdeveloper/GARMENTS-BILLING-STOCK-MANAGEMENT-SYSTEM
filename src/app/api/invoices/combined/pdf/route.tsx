@@ -15,19 +15,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "A bill cannot appear more than once in a statement" }, { status: 400 });
   }
 
-  const [invoiceResult, settings] = await Promise.all([
-    supabase
-      .from("invoices")
-      .select("id,invoice_number,internal_reference,invoice_date,customer_id,customer_name_snapshot,customer_company_snapshot,brand_name_snapshot,subtotal,lifecycle_status")
-      .eq("owner_id", user.id)
-      .eq("lifecycle_status", "Finalized")
-      .in("id", ids),
-    supabase
-      .from("business_settings")
-      .select("business_name,phone,address")
-      .eq("owner_id", user.id)
-      .maybeSingle(),
-  ]);
+  const invoiceResult = await supabase
+    .from("invoices")
+    .select("id,invoice_number,internal_reference,invoice_date,customer_id,customer_name_snapshot,customer_company_snapshot,brand_name_snapshot,style_number,subtotal,lifecycle_status")
+    .eq("owner_id", user.id)
+    .eq("lifecycle_status", "Finalized")
+    .in("id", ids);
   if (invoiceResult.error || !invoiceResult.data?.length) {
     return NextResponse.json({ error: "Selected bills not found" }, { status: 404 });
   }
@@ -40,6 +33,24 @@ export async function GET(request: NextRequest) {
       { error: error instanceof Error ? error.message : "Invalid statement selection" },
       { status: 400 },
     );
+  }
+  const itemResult = await supabase
+    .from("invoice_items")
+    .select("invoice_id,service_name_snapshot,quantity,rate,amount,position")
+    .eq("owner_id", user.id)
+    .in("invoice_id", ids)
+    .order("position", { ascending: true });
+  if (itemResult.error) {
+    return NextResponse.json({ error: "Unable to load saved bill details" }, { status: 500 });
+  }
+  const itemsByInvoice = new Map<string, typeof itemResult.data>();
+  for (const item of itemResult.data || []) {
+    const group = itemsByInvoice.get(item.invoice_id) || [];
+    group.push(item);
+    itemsByInvoice.set(item.invoice_id, group);
+  }
+  if (invoices.some((invoice) => !itemsByInvoice.get(invoice.id)?.length)) {
+    return NextResponse.json({ error: "A selected bill has no saved line items" }, { status: 422 });
   }
   const first = invoices[0];
   const total = invoices.reduce(
@@ -56,10 +67,15 @@ export async function GET(request: NextRequest) {
       invoiceNumber: invoice.invoice_number || invoice.internal_reference,
       invoiceDate: invoice.invoice_date,
       subtotal: String(invoice.subtotal),
+      title: `${invoice.brand_name_snapshot}${invoice.style_number ? ` ${invoice.style_number}` : ""} — ${invoice.customer_name_snapshot}`,
+      items: (itemsByInvoice.get(invoice.id) || []).map((item) => ({
+        description: item.service_name_snapshot,
+        quantity: String(item.quantity),
+        rate: String(item.rate),
+        amount: String(item.amount),
+      })),
     })),
-    businessName: settings.data?.business_name || "Garments Billing & Stock Management",
-    businessPhone: settings.data?.phone || undefined,
-    businessAddress: settings.data?.address || undefined,
+    businessName: "Rashid Press",
   };
 
   const buffer = await renderToBuffer(<CombinedStatementPdf data={data} />);

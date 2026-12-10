@@ -3,12 +3,18 @@ import { requireOwner } from "@/lib/auth/owner";
 import { recordExpense, reverseExpense, saveExpenseCategory } from "@/app/actions/expenses";
 import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
 
-export default async function ExpensesPage() {
+export default async function ExpensesPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string; status?: string; categoryId?: string }> }) {
   await connection();
+  const { from = "", to = "", status = "", categoryId = "" } = await searchParams;
   const { supabase, user } = await requireOwner();
+  let expenseQuery = supabase.from("expenses").select("id,expense_date,description,amount,payment_method,reference,status,category_id").eq("owner_id", user.id).order("expense_date", { ascending: false }).limit(300);
+  if (from) expenseQuery = expenseQuery.gte("expense_date", from);
+  if (to) expenseQuery = expenseQuery.lte("expense_date", to);
+  if (status === "Active" || status === "Reversed") expenseQuery = expenseQuery.eq("status", status);
+  if (categoryId) expenseQuery = expenseQuery.eq("category_id", categoryId);
   const [categories, expenses, customers, lots] = await Promise.all([
     supabase.from("expense_categories").select("id,name,is_active").eq("owner_id", user.id).order("name"),
-    supabase.from("expenses").select("id,expense_date,description,amount,payment_method,reference,status,category_id").eq("owner_id", user.id).order("expense_date", { ascending: false }).limit(300),
+    expenseQuery,
     supabase.from("customers").select("id,name").eq("owner_id", user.id).eq("is_active", true).order("name"),
     supabase.from("stock_lots").select("id,lot_code").eq("owner_id", user.id).order("lot_code"),
   ]);
@@ -30,6 +36,20 @@ export default async function ExpensesPage() {
               <input name="name" required placeholder="Category name" className="h-11 w-full border border-slate-300 px-3 text-sm" />
               <button type="submit" className="h-11 w-full bg-blue-700 text-sm font-semibold text-white">Save category</button>
             </form>
+          </section>
+          <section className="border border-slate-200 bg-white p-5">
+            <h2 className="font-semibold">Manage categories</h2>
+            <div className="mt-3 space-y-3">
+              {(categories.data || []).map((category) => (
+                <form key={category.id} action={saveExpenseCategory} className="grid gap-2 border-t border-slate-100 pt-3 sm:grid-cols-[1fr_110px_auto]">
+                  <input type="hidden" name="categoryId" value={category.id} />
+                  <input name="name" required defaultValue={category.name} className="h-9 min-w-0 border border-slate-300 px-2 text-sm" />
+                  <select name="isActive" defaultValue={category.is_active ? "1" : "0"} className="h-9 border border-slate-300 px-2 text-sm"><option value="1">Active</option><option value="0">Inactive</option></select>
+                  <button type="submit" className="h-9 bg-slate-900 px-3 text-xs font-semibold text-white">Save</button>
+                </form>
+              ))}
+              {categories.data?.length === 0 ? <p className="text-sm text-slate-500">No categories yet.</p> : null}
+            </div>
           </section>
           <section className="border border-slate-200 bg-white p-5">
             <h2 className="font-semibold">Record expense</h2>
@@ -68,7 +88,15 @@ export default async function ExpensesPage() {
         </div>
 
         <section className="overflow-x-auto border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 p-4"><h2 className="font-semibold">Expense history</h2></div>
+          <div className="border-b border-slate-200 p-4"><h2 className="font-semibold">Expense history</h2>
+            <form className="mt-3 flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-xs">From<input name="from" type="date" defaultValue={from} className="h-9 border border-slate-300 px-2" /></label>
+              <label className="grid gap-1 text-xs">To<input name="to" type="date" defaultValue={to} className="h-9 border border-slate-300 px-2" /></label>
+              <label className="grid gap-1 text-xs">Category<select name="categoryId" defaultValue={categoryId} className="h-9 border border-slate-300 px-2"><option value="">All</option>{(categories.data || []).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+              <label className="grid gap-1 text-xs">Status<select name="status" defaultValue={status} className="h-9 border border-slate-300 px-2"><option value="">All</option><option>Active</option><option>Reversed</option></select></label>
+              <button type="submit" className="h-9 bg-blue-700 px-3 text-xs font-semibold text-white">Filter</button>
+            </form>
+          </div>
           <table className="w-full min-w-[820px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr><th className="p-3">Date</th><th className="p-3">Category</th><th className="p-3">Description</th><th className="p-3">Method</th><th className="p-3">Amount</th><th className="p-3">Status</th><th className="p-3">Action</th></tr>

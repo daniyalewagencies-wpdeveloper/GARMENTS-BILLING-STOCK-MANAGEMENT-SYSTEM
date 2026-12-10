@@ -40,9 +40,10 @@ export function parseRateUnits(value: string): bigint {
 }
 
 export function minorToDecimalMinorUnits(value: bigint): string {
-  const whole = value / MONEY_SCALE;
-  const fraction = (value % MONEY_SCALE).toString().padStart(2, "0");
-  return `${whole}.${fraction}`;
+  const magnitude=value<0? -value:value;
+  const whole = magnitude / MONEY_SCALE;
+  const fraction = (magnitude % MONEY_SCALE).toString().padStart(2, "0");
+  return `${value<0?"-":""}${whole}.${fraction}`;
 }
 
 export function calculateLineAmount(quantity: string, rate: string): bigint {
@@ -103,9 +104,10 @@ export function amountInWords(minorUnits: bigint): string {
 }
 
 export function formatPkr(minorUnits: bigint): string {
-  const whole = minorUnits / MONEY_SCALE;
-  const fraction = (minorUnits % MONEY_SCALE).toString().padStart(2, "0");
-  return `Rs. ${whole.toLocaleString("en-PK")}.${fraction}`;
+  const magnitude=minorUnits<0? -minorUnits:minorUnits;
+  const whole = magnitude / MONEY_SCALE;
+  const fraction = (magnitude % MONEY_SCALE).toString().padStart(2, "0");
+  return `Rs. ${minorUnits<0?"-":""}${whole.toLocaleString("en-PK")}.${fraction}`;
 }
 
 export function formatPkrRate(value: string): string {

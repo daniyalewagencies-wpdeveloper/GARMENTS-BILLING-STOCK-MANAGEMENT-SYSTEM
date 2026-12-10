@@ -1,11 +1,14 @@
 import { renderToBuffer } from "@react-pdf/renderer";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CombinedStatementPdf } from "@/lib/pdf/combined-statement";
 import { formatPkr } from "@/lib/calculations/money";
 import { selectStatementInvoices, statementTotal } from "@/lib/billing/combined-statement";
 
 describe("Rashid Press combined bill statement", () => {
-  const savedBills = ["50000", "60000", "30056", "78000"].map((subtotal, index) => ({
+  const savedBills = ["67172", "55256", "63096", "32532"].map((subtotal, index) => ({
     id: `bill-${index + 1}`,
     customer_id: "rashid-press",
     lifecycle_status: "Finalized",
@@ -30,7 +33,7 @@ describe("Rashid Press combined bill statement", () => {
     ])).toThrow(/one customer/);
   });
 
-  it("generates a local Rashid Press PDF fixture in memory without posting data", async () => {
+  it("generates a local Rashid Press PDF fixture without posting data", async () => {
     const pdf = await renderToBuffer(
       <CombinedStatementPdf
         data={{
@@ -39,12 +42,23 @@ describe("Rashid Press combined bill statement", () => {
           customerName: "Rashid Press",
           customerCompany: "Rashid Press",
           brandName: "Combined Statement Fixture",
-          businessName: "Garments Billing & Stock Management",
+          businessName: "Rashid Press",
           bills: [
-            { invoiceNumber: "RSP-001", invoiceDate: "09 Dec 2026", subtotal: "50000" },
-            { invoiceNumber: "RSP-002", invoiceDate: "09 Dec 2026", subtotal: "60000" },
-            { invoiceNumber: "RSP-003", invoiceDate: "09 Dec 2026", subtotal: "30056" },
-            { invoiceNumber: "RSP-004", invoiceDate: "09 Dec 2026", subtotal: "78000" },
+            { invoiceNumber: "RSP-001", invoiceDate: "09 Dec 2026", title: "BOYS SHORTS — JOB 1", subtotal: "67172", items: [
+              { description: "Packing", quantity: "3,331", rate: "20", amount: "66620" },
+              { description: "Checking", quantity: "92", rate: "6", amount: "552" },
+            ] },
+            { invoiceNumber: "RSP-002", invoiceDate: "09 Dec 2026", title: "SHORTS — JOB 2", subtotal: "55256", items: [
+              { description: "Checking", quantity: "6,907", rate: "8", amount: "55256" },
+            ] },
+            { invoiceNumber: "RSP-003", invoiceDate: "09 Dec 2026", title: "PANT — JOB 3", subtotal: "63096", items: [
+              { description: "Checking", quantity: "4,562", rate: "8", amount: "36496" },
+              { description: "Style", quantity: "2,660", rate: "10", amount: "26600" },
+            ] },
+            { invoiceNumber: "RSP-004", invoiceDate: "09 Dec 2026", title: "PANT — JOB 4", subtotal: "32532", items: [
+              { description: "Checking", quantity: "2,704", rate: "8", amount: "21632" },
+              { description: "Style", quantity: "1,090", rate: "10", amount: "10900" },
+            ] },
           ],
         }}
       />,
@@ -52,5 +66,6 @@ describe("Rashid Press combined bill statement", () => {
 
     expect(pdf.byteLength).toBeGreaterThan(1000);
     expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
-  });
+    await writeFile(join(tmpdir(), "rashid-press-four-bills-test.pdf"), pdf);
+  }, 15_000);
 });

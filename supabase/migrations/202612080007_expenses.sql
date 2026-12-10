@@ -1,5 +1,6 @@
 -- Phase 5B: centralized, auditable operating expenses.
 -- No invoice, payment, or stock balances are changed by this migration or RPC.
+begin;
 
 create table if not exists public.expense_categories (
   id uuid primary key default gen_random_uuid(),
@@ -57,6 +58,14 @@ drop policy if exists "expenses_owner_all" on public.expenses;
 create policy "expenses_owner_all" on public.expenses
   for all to authenticated
   using(owner_id=auth.uid()) with check(owner_id=auth.uid());
+drop policy if exists "expense_categories_mutator_owner_all" on public.expense_categories;
+create policy "expense_categories_mutator_owner_all" on public.expense_categories
+  for all to mnd_data_mutator
+  using(owner_id=mnd_private.request_uid()) with check(owner_id=mnd_private.request_uid());
+drop policy if exists "expenses_mutator_owner_all" on public.expenses;
+create policy "expenses_mutator_owner_all" on public.expenses
+  for all to mnd_data_mutator
+  using(owner_id=mnd_private.request_uid()) with check(owner_id=mnd_private.request_uid());
 
 create index if not exists expense_categories_owner_active_idx
   on public.expense_categories(owner_id,is_active,name);
@@ -78,7 +87,7 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_category public.expense_categories%rowtype;
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
@@ -116,22 +125,37 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_amount numeric(18,2) := round(coalesce(p_amount,0),2);
   v_key text := coalesce(nullif(btrim(p_idempotency_key),''),
                           'expense:'||gen_random_uuid()::text);
   v_expense public.expenses%rowtype;
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
-  if v_amount<=0 then raise exception 'expense amount must be positive'; end if;
+  if p_amount is null or p_amount='NaN'::numeric or p_amount<>round(p_amount,2) or v_amount<=0 then raise exception 'expense amount must be positive'; end if;
   if p_expense_date is null then raise exception 'expense date is required'; end if;
   if p_description is null or btrim(p_description)='' then raise exception 'expense description is required'; end if;
   if p_payment_method is null or btrim(p_payment_method)='' then raise exception 'payment method is required'; end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text||':expense:'||v_key,0));
+
   select * into v_expense
   from public.expenses
-  where owner_id=v_owner and idempotency_key=v_key;
-  if found then return v_expense; end if;
+  where owner_id=v_owner and idempotency_key=v_key
+  for update;
+  if found then
+    if v_expense.category_id is distinct from p_category_id
+       or v_expense.expense_date is distinct from p_expense_date
+       or v_expense.description is distinct from btrim(p_description)
+       or v_expense.amount is distinct from v_amount
+       or v_expense.payment_method is distinct from btrim(p_payment_method)
+       or v_expense.reference is distinct from nullif(btrim(p_reference),'')
+       or v_expense.customer_id is distinct from p_customer_id
+       or v_expense.stock_lot_id is distinct from p_stock_lot_id then
+      raise exception 'expense idempotency key was already used for different details';
+    end if;
+    return v_expense;
+  end if;
 
   if not exists (
     select 1 from public.expense_categories
@@ -174,7 +198,7 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_expense public.expenses%rowtype;
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
@@ -201,12 +225,26 @@ begin
 end;
 $$;
 
-revoke all on table public.expense_categories,public.expenses from anon,public;
+revoke all on table public.expense_categories,public.expenses from anon,authenticated,public,mnd_data_mutator;
 grant select on table public.expense_categories,public.expenses to authenticated;
+grant select,insert,update on table public.expense_categories,public.expenses to mnd_data_mutator;
 
 revoke all on function public.save_expense_category(uuid,text,boolean),
   public.record_expense(uuid,date,text,numeric,text,text,uuid,uuid,text),
-  public.reverse_expense(uuid,text) from public,anon;
+  public.reverse_expense(uuid,text) from public,anon,authenticated;
+-- Grant RPC access before transferring ownership: the migration role does not inherit the helper.
 grant execute on function public.save_expense_category(uuid,text,boolean),
   public.record_expense(uuid,date,text,numeric,text,text,uuid,uuid,text),
   public.reverse_expense(uuid,text) to authenticated;
+
+grant create on schema public to mnd_data_mutator;
+alter function public.save_expense_category(uuid,text,boolean) set search_path to pg_catalog;
+alter function public.save_expense_category(uuid,text,boolean) owner to mnd_data_mutator;
+alter function public.record_expense(uuid,date,text,numeric,text,text,uuid,uuid,text) set search_path to pg_catalog;
+alter function public.record_expense(uuid,date,text,numeric,text,text,uuid,uuid,text) owner to mnd_data_mutator;
+alter function public.reverse_expense(uuid,text) set search_path to pg_catalog;
+alter function public.reverse_expense(uuid,text) owner to mnd_data_mutator;
+
+revoke create on schema public from mnd_data_mutator;
+
+commit;

@@ -1,3 +1,5 @@
+> Historical development record. Current live database and release status is in `DATABASE-INTEGRATION-STATUS.md`; deployment instructions are in `PRODUCTION-DEPLOYMENT.md`. Do not replay old migrations.
+
 # Database Schema
 
 ## Platform
@@ -105,3 +107,6 @@ The user reports migrations `202612080001` through `202612080004` were applied m
 ## RLS Baseline
 
 Enable RLS on every business table. Standard policy: select/insert/update/delete only when `owner_id = auth.uid()`. Functions that mutate cross-table financial or stock state must run with a security invoker owner context or a tightly scoped security definer and explicit authorization checks. Never use browser-only filtering as authorization.
+
+## Latest calculation-first additions
+`simple_bills` (009): owner-scoped immutable JSON job/service snapshots, exact generated numeric total, one-way Active → Voided status with reason, owner RLS and restricted column grants. `simple_bill_total(jsonb)` validates whole pieces/rates and computes rounded row totals; `simple_bill_summary(date,date)` sums only active document statements under invoker RLS. Neither creates financial postings. `employees`, `salary_months`, `salary_payments` (010): owner-scoped employee master, one frozen monthly salary/deduction amount per employee/month and one link from each recorded salary payment to an existing expense. The salary payment RPC checks remaining salary while locking the month, posts an expense once and links it in the same DB transaction. Active linked expenses are the paid amount; reversals reduce it. The current overall database has 27 expected business tables after 005–010.

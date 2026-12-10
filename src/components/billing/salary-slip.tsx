@@ -1,0 +1,9 @@
+"use client";
+import Link from "next/link";
+import { formatPkr,parseMoneyMinor } from "@/lib/calculations/money";
+import { salaryBalance } from "@/lib/calculations/salary";
+export type SalarySlipData={employee:string;businessName:string;month:string;salary:string;deductions:string;due:string;payments:Array<{date:string;amount:string;method:string;status:string}>};
+export function SalarySlip({data}:{data:SalarySlipData}){
+ const totals=salaryBalance(data.due,data.payments.filter(p=>p.status==="Active").map(p=>p.amount));
+ return <section className="a4-print"><div className="print-toolbar"><button type="button" onClick={()=>window.print()}>Print / Save PDF</button><Link href="/dashboard/salaries" className="print-toolbar-link">Back to salaries</Link></div><div className="print-document combined-statement-document"><header className="combined-statement-header"><h1>{data.businessName.toUpperCase()}</h1><p>EMPLOYEE SALARY STATEMENT</p></header><div className="mb-4 grid gap-2 text-sm"><strong>{data.employee}</strong><span>Salary month: {data.month}</span><span>Monthly salary: {formatPkr(parseMoneyMinor(data.salary))}</span><span>Deductions: {formatPkr(parseMoneyMinor(data.deductions))}</span><span>Amount due: {formatPkr(totals.due)}</span></div><table className="print-table"><thead><tr><th>Date / method</th><th>Status</th><th>Amount</th></tr></thead><tbody>{data.payments.map((p,i)=><tr key={i}><td>{p.date} · {p.method}</td><td>{p.status}</td><td>{formatPkr(parseMoneyMinor(p.amount))}</td></tr>)}</tbody></table><p className="mt-3 font-semibold">Total paid: {formatPkr(totals.paid)}</p><div className="combined-grand-total mt-3"><strong>REMAINING SALARY</strong><strong>{formatPkr(totals.remaining)}</strong></div><p className="print-brand">Developed by M&amp;D Technologies</p></div></section>;
+}

@@ -55,4 +55,7 @@ The application displays `Developed by M&D Technologies`. Client business brandi
 
 ## Development Boundary
 
-The current user request authorizes work through Phase 4 only. Centralized expense management remains a required later-phase feature; do not begin Phase 5 until separately approved.
+The current user request authorizes local implementation and testing through Phase 7, including payments, ledger, centralized expenses, reports, and approved isolated-environment end-to-end testing. Remote migrations and production deployment remain prohibited without separate explicit approval.
+
+## Client clarification — calculation-first scope (latest)
+The main owner workflow is **Quick Bill**: garment/job title, service selection, whole pieces × decimal rate, multiple job sections, bill totals, grand total, save/PDF/print. No actual transfers or online payment integration. The calculation-only statement does not post to the existing optional receivables ledger. The legacy manual payment and ledger modules remain available to preserve earlier requirements. The ten required services are Press, Press one piece packing, Checking, Recheck, Rafoo, Gun wash, Full wash, Press Master packing, Tally, and Alter. Packing and Style are additional labels from the supplied statement; no prices are invented. Monthly employee salary records, deductions, partial recorded salary payments and printable slips are now in scope. Actual recorded salary payments are counted exactly once in centralized expenses. Daily/per-piece wages, attendance, payroll tax, and silent printing are outside this basic implementation unless agreed separately.

@@ -32,9 +32,10 @@ export default async function InvoicesPage() {
           <p className="text-sm font-medium text-blue-700">Billing</p>
           <h1 className="mt-1 text-2xl font-semibold">Invoices</h1>
         </div>
-        <div className="flex gap-2">
-          <Link href="/dashboard/invoices/create" className="grid h-10 place-items-center bg-blue-700 px-4 text-sm font-semibold text-white">
-            Create invoice
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/simple-bills" className="grid h-10 place-items-center bg-blue-700 px-4 text-sm font-semibold text-white">Quick Bill / Multiple Jobs</Link>
+          <Link href="/dashboard/invoices/create" className="grid h-10 place-items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">
+            Create ledger invoice (optional)
           </Link>
           <Link href="/dashboard/invoices/consolidated" className="grid h-10 place-items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">
             Consolidated

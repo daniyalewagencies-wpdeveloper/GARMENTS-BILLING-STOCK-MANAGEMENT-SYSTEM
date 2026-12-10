@@ -22,14 +22,17 @@ import { logout } from "@/app/actions/auth";
 
 const navigation = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, phase: 1 },
+  { label: "Quick Bill", href: "/dashboard/simple-bills", icon: ReceiptText, phase: 4 },
   { label: "Customers", href: "/dashboard/customers", icon: Users, phase: 2 },
   { label: "Brands", href: "/dashboard/brands", icon: Tags, phase: 2 },
   { label: "Services & Rates", href: "/dashboard/services", icon: CircleDollarSign, phase: 2 },
   { label: "Stock Management", href: "/dashboard/stock", icon: Package, phase: 3 },
   { label: "Daily Billing Entries", href: "/dashboard/daily-entries", icon: ReceiptText, phase: 4 },
   { label: "Invoices", href: "/dashboard/invoices", icon: Building2, phase: 4 },
-  { label: "Payments", href: "/dashboard/payments", icon: WalletCards, phase: 5 },
+  { label: "Manual Payments", href: "/dashboard/payments", icon: WalletCards, phase: 5 },
   { label: "Customer Ledger", href: "/dashboard/ledger", icon: BarChart3, phase: 5 },
+  { label: "Employees", href: "/dashboard/employees", icon: Users, phase: 6 },
+  { label: "Salaries", href: "/dashboard/salaries", icon: WalletCards, phase: 6 },
   { label: "Expenses", href: "/dashboard/expenses", icon: Wallet, phase: 5 },
   { label: "Reports", href: "/dashboard/reports", icon: BarChart3, phase: 6 },
   { label: "Settings", href: "/settings", icon: Settings, phase: 6 },
@@ -98,13 +101,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-950">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 bg-[#111827] lg:block">
+    <div data-app-shell className="min-h-screen bg-slate-100 text-slate-950">
+      <aside data-app-chrome className="fixed inset-y-0 left-0 hidden w-64 bg-[#111827] lg:block">
         <SidebarContent />
       </aside>
 
       {open && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div data-app-chrome className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
             aria-label="Close navigation"
@@ -125,8 +128,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+      <div data-app-workspace className="lg:pl-64">
+        <header data-app-chrome className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
           <button
             type="button"
             aria-label="Open navigation"
@@ -140,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="text-xs text-slate-500">Owner workspace</p>
           </div>
         </header>
-        <main className="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">{children}</main>
+        <main data-app-content className="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

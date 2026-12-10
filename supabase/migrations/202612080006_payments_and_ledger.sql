@@ -1,5 +1,6 @@
 -- Phase 5: owner-scoped payments, allocations, customer credits, and reversals.
 -- Versioned for a future isolated/staging execution; migration 005 is not replayed here.
+begin;
 
 create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
@@ -95,6 +96,18 @@ create policy "customer_credits_owner_all" on public.customer_credits for all to
 drop policy if exists "customer_credit_usage_owner_all" on public.customer_credit_usage;
 create policy "customer_credit_usage_owner_all" on public.customer_credit_usage for all to authenticated
   using(owner_id=auth.uid()) with check(owner_id=auth.uid());
+drop policy if exists "payments_mutator_owner_all" on public.payments;
+create policy "payments_mutator_owner_all" on public.payments for all to mnd_data_mutator
+  using(owner_id=mnd_private.request_uid()) with check(owner_id=mnd_private.request_uid());
+drop policy if exists "payment_allocations_mutator_owner_all" on public.payment_allocations;
+create policy "payment_allocations_mutator_owner_all" on public.payment_allocations for all to mnd_data_mutator
+  using(owner_id=mnd_private.request_uid()) with check(owner_id=mnd_private.request_uid());
+drop policy if exists "customer_credits_mutator_owner_all" on public.customer_credits;
+create policy "customer_credits_mutator_owner_all" on public.customer_credits for all to mnd_data_mutator
+  using(owner_id=mnd_private.request_uid()) with check(owner_id=mnd_private.request_uid());
+drop policy if exists "customer_credit_usage_mutator_owner_all" on public.customer_credit_usage;
+create policy "customer_credit_usage_mutator_owner_all" on public.customer_credit_usage for all to mnd_data_mutator
+  using(owner_id=mnd_private.request_uid()) with check(owner_id=mnd_private.request_uid());
 
 create index if not exists payments_owner_customer_date_idx
   on public.payments(owner_id,customer_id,payment_date desc);
@@ -118,13 +131,14 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_customer public.customers%rowtype;
+  v_existing_ledger public.ledger_entries%rowtype;
   v_date date := coalesce(p_entry_date,current_date);
   v_amount numeric(18,2) := round(coalesce(p_amount,0),2);
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
-  if v_amount < -9999999999999999.99 or v_amount > 9999999999999999.99 then
+  if p_amount is null or p_amount='NaN'::numeric or p_amount<>round(p_amount,2) or v_amount < -9999999999999999.99 or v_amount > 9999999999999999.99 then
     raise exception 'opening balance is out of range';
   end if;
 
@@ -133,6 +147,20 @@ begin
   where id=p_customer_id and owner_id=v_owner
   for update;
   if not found then raise exception 'customer not found'; end if;
+
+  select * into v_existing_ledger
+  from public.ledger_entries
+  where owner_id=v_owner
+    and source_reference='opening_balance:'||p_customer_id::text; -- customer row already locked; ledger rows are immutable
+  if found then
+    if (v_existing_ledger.debit-v_existing_ledger.credit)<>v_amount
+       or v_existing_ledger.entry_date<>v_date
+       or v_customer.opening_balance<>v_amount
+       or v_customer.opening_balance_date is distinct from v_date then
+      raise exception 'opening balance was already posted with different values; use a reviewed adjustment workflow';
+    end if;
+    return v_customer;
+  end if;
 
   update public.customers
   set opening_balance=v_amount,
@@ -180,7 +208,7 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_amount numeric(18,2) := round(coalesce(p_amount,0),2);
   v_payment public.payments%rowtype;
   v_invoice public.invoices%rowtype;
@@ -193,15 +221,27 @@ declare
                           'payment:'||gen_random_uuid()::text);
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
-  if v_amount <= 0 then raise exception 'payment amount must be positive'; end if;
+  if p_amount is null or p_amount='NaN'::numeric or p_amount<>round(p_amount,2) or v_amount <= 0 then raise exception 'payment amount must be positive'; end if;
   if p_payment_date is null then raise exception 'payment date is required'; end if;
   if p_payment_method is null or btrim(p_payment_method)='' then raise exception 'payment method is required'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text||':payment:'||v_key,0));
 
   select * into v_payment
   from public.payments
   where owner_id=v_owner and idempotency_key=v_key
   for update;
-  if found then return v_payment; end if;
+  if found then
+    if v_payment.customer_id is distinct from p_customer_id
+       or v_payment.amount is distinct from v_amount
+       or v_payment.payment_date is distinct from p_payment_date
+       or v_payment.payment_method is distinct from btrim(p_payment_method)
+       or v_payment.reference is distinct from nullif(btrim(p_reference),'')
+       or v_payment.invoice_id is distinct from p_invoice_id then
+      raise exception 'payment idempotency key was already used for different payment details';
+    end if;
+    return v_payment;
+  end if;
 
   if not exists (
     select 1 from public.customers
@@ -321,7 +361,7 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_amount numeric(18,2) := round(coalesce(p_amount,0),2);
   v_credit public.customer_credits%rowtype;
   v_invoice public.invoices%rowtype;
@@ -330,7 +370,21 @@ declare
                           'credit:'||gen_random_uuid()::text);
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
-  if v_amount<=0 then raise exception 'credit amount must be positive'; end if;
+  if p_amount is null or p_amount='NaN'::numeric or p_amount<>round(p_amount,2) or v_amount<=0 then raise exception 'credit amount must be positive'; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text||':credit:'||v_key,0));
+
+  select * into v_usage
+  from public.customer_credit_usage
+  where owner_id=v_owner and idempotency_key=v_key;
+  if found then
+    if v_usage.customer_id is distinct from p_customer_id
+       or v_usage.invoice_id is distinct from p_invoice_id
+       or v_usage.amount is distinct from v_amount then
+      raise exception 'credit idempotency key was already used for different details';
+    end if;
+    return v_usage;
+  end if;
 
   select * into v_credit
   from public.customer_credits
@@ -348,11 +402,6 @@ begin
   if not found or v_invoice.remaining_balance<v_amount then
     raise exception 'invoice not found or credit exceeds remaining balance';
   end if;
-
-  select * into v_usage
-  from public.customer_credit_usage
-  where owner_id=v_owner and idempotency_key=v_key;
-  if found then return v_usage; end if;
 
   update public.customer_credits
   set balance=balance-v_amount,updated_at=now()
@@ -379,7 +428,7 @@ begin
     description,debit,credit,source_type,source_id,source_reference
   ) values(
     v_owner,p_customer_id,current_date,'Customer credit','',
-    'Customer credit applied',0,v_amount,'credit_usage',v_usage.id,
+    'Customer credit applied: '||v_amount::text,0,0,'credit_usage',v_usage.id,
     'credit_usage:'||v_usage.id::text
   ) on conflict(owner_id,source_reference) do nothing;
 
@@ -401,7 +450,7 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_payment public.payments%rowtype;
   v_allocation record;
   v_unallocated numeric(18,2);
@@ -426,7 +475,7 @@ begin
     from public.customer_credits
     where owner_id=v_owner and customer_id=v_payment.customer_id
     for update;
-    if v_credit<v_unallocated then
+    if not found or v_credit<v_unallocated then
       raise exception 'payment reversal blocked: customer credit is no longer available';
     end if;
     update public.customer_credits
@@ -437,7 +486,7 @@ begin
   for v_allocation in
     select * from public.payment_allocations
     where owner_id=v_owner and payment_id=p_payment_id
-    for update
+    -- payment row already locked; allocation rows are immutable
   loop
     update public.invoices
     set amount_received=greatest(amount_received-v_allocation.amount,0),
@@ -473,17 +522,39 @@ end;
 $$;
 
 revoke all on table public.payments,public.payment_allocations,
-  public.customer_credits,public.customer_credit_usage,public.ledger_entries
-  from anon,public;
+  public.customer_credits,public.customer_credit_usage
+  from anon,authenticated,public,mnd_data_mutator;
+grant select on table public.ledger_entries to authenticated;
 grant select on table public.payments,public.payment_allocations,
   public.customer_credits,public.customer_credit_usage,public.ledger_entries
   to authenticated;
+grant select on table public.payments,public.payment_allocations,
+  public.customer_credits,public.customer_credit_usage to mnd_data_mutator;
+grant insert,update on table public.payments,public.customer_credits to mnd_data_mutator;
+grant insert on table public.payment_allocations,public.customer_credit_usage to mnd_data_mutator;
+grant update on table public.customers to mnd_data_mutator;
+grant select on table public.ledger_entries to mnd_data_mutator;
 
 revoke all on function public.post_customer_opening_balance(uuid,numeric,date),
   public.record_customer_payment(uuid,numeric,date,text,text,uuid,text),
   public.apply_customer_credit(uuid,uuid,numeric,text),
-  public.reverse_customer_payment(uuid,text) from public,anon;
+  public.reverse_customer_payment(uuid,text) from public,anon,authenticated;
+-- Grant RPC access before transferring ownership: the migration role does not inherit the helper.
 grant execute on function public.post_customer_opening_balance(uuid,numeric,date),
   public.record_customer_payment(uuid,numeric,date,text,text,uuid,text),
   public.apply_customer_credit(uuid,uuid,numeric,text),
   public.reverse_customer_payment(uuid,text) to authenticated;
+
+grant create on schema public to mnd_data_mutator;
+alter function public.post_customer_opening_balance(uuid,numeric,date) set search_path to pg_catalog;
+alter function public.post_customer_opening_balance(uuid,numeric,date) owner to mnd_data_mutator;
+alter function public.record_customer_payment(uuid,numeric,date,text,text,uuid,text) set search_path to pg_catalog;
+alter function public.record_customer_payment(uuid,numeric,date,text,text,uuid,text) owner to mnd_data_mutator;
+alter function public.apply_customer_credit(uuid,uuid,numeric,text) set search_path to pg_catalog;
+alter function public.apply_customer_credit(uuid,uuid,numeric,text) owner to mnd_data_mutator;
+alter function public.reverse_customer_payment(uuid,text) set search_path to pg_catalog;
+alter function public.reverse_customer_payment(uuid,text) owner to mnd_data_mutator;
+
+revoke create on schema public from mnd_data_mutator;
+
+commit;

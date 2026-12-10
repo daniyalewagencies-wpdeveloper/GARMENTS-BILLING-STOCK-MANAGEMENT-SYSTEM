@@ -2,20 +2,19 @@ import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
 
 const styles = StyleSheet.create({
-  page: { padding: 36, fontSize: 9, fontFamily: "Helvetica", color: "#111827" },
-  header: { borderBottomWidth: 1, borderColor: "#1e293b", paddingBottom: 12, marginBottom: 16 },
-  title: { fontSize: 20, fontWeight: "bold", color: "#0f172a" },
-  row: { flexDirection: "row" },
-  tableHeader: { flexDirection: "row", backgroundColor: "#0f172a", color: "white", padding: 6 },
-  tableRow: { flexDirection: "row", borderBottomWidth: 1, borderColor: "#e2e8f0", padding: 6 },
-  number: { width: "8%" },
-  invoice: { width: "28%" },
-  date: { width: "18%" },
-  customer: { width: "24%" },
-  amount: { width: "22%", textAlign: "right" },
-  summary: { marginTop: 14, marginLeft: "55%", width: "45%" },
-  summaryRow: { flexDirection: "row", justifyContent: "space-between", borderTopWidth: 1, borderColor: "#1e293b", paddingTop: 8 },
-  footer: { position: "absolute", bottom: 28, left: 36, right: 36, textAlign: "center", borderTopWidth: 1, borderColor: "#cbd5e1", paddingTop: 8 },
+  page: { paddingTop: 34, paddingBottom: 38, paddingHorizontal: 42, fontSize: 9, fontFamily: "Helvetica", color: "#111827" },
+  title: { fontSize: 18, fontWeight: "bold", textAlign: "center" },
+  subtitle: { fontSize: 9, color: "#64748b", textAlign: "center", marginTop: 3, marginBottom: 18 },
+  job: { marginBottom: 11 },
+  jobTitle: { fontSize: 10, fontWeight: "bold", marginBottom: 4 },
+  header: { flexDirection: "row", backgroundColor: "#e2e8f0", paddingVertical: 5, paddingHorizontal: 6, fontWeight: "bold" },
+  row: { flexDirection: "row", paddingVertical: 3, paddingHorizontal: 6 },
+  total: { flexDirection: "row", backgroundColor: "#f1f5f9", paddingVertical: 4, paddingHorizontal: 6, fontWeight: "bold" },
+  description: { width: "48%" },
+  calculation: { width: "28%", textAlign: "center" },
+  amount: { width: "24%", textAlign: "right" },
+  grand: { flexDirection: "row", justifyContent: "space-between", backgroundColor: "#dbe4ec", borderWidth: 1, borderColor: "#64748b", padding: 9, marginTop: 3, fontSize: 12, fontWeight: "bold" },
+  footer: { position: "absolute", bottom: 20, left: 42, right: 42, textAlign: "center", color: "#64748b", fontSize: 8 },
 });
 
 export type CombinedStatementData = {
@@ -24,70 +23,46 @@ export type CombinedStatementData = {
   customerName: string;
   customerCompany?: string;
   brandName: string;
-  notes?: string;
   businessName: string;
   businessPhone?: string;
   businessAddress?: string;
   bills: Array<{
     invoiceNumber: string;
     invoiceDate: string;
+    title: string;
     subtotal: string;
+    items: Array<{ description: string; quantity: string; rate: string; amount: string }>;
   }>;
 };
 
 export function CombinedStatementPdf({ data }: { data: CombinedStatementData }) {
-  const individualTotal = data.bills.reduce(
-    (sum, bill) => sum + parseMoneyMinor(bill.subtotal),
-    BigInt(0),
-  );
+  const total = data.bills.reduce((sum, bill) => sum + parseMoneyMinor(bill.subtotal), BigInt(0));
   return (
     <Document title={`${data.statementNumber}-${data.brandName}`}>
       <Page size="A4" style={styles.page}>
-        <View style={styles.header}>
-          <Text style={styles.title}>{data.businessName}</Text>
-          {data.businessPhone ? <Text>{data.businessPhone}</Text> : null}
-          {data.businessAddress ? <Text>{data.businessAddress}</Text> : null}
-          <Text style={{ fontSize: 16, fontWeight: "bold", marginTop: 8 }}>COMBINED BILL STATEMENT</Text>
-        </View>
-        <View style={styles.row}>
-          <View style={{ width: "60%" }}>
-            <Text style={{ fontWeight: "bold" }}>{data.customerName}</Text>
-            {data.customerCompany ? <Text>{data.customerCompany}</Text> : null}
-          </View>
-          <View>
-            <Text>Statement: {data.statementNumber}</Text>
-            <Text>Date: {data.statementDate}</Text>
-            <Text>Brand: {data.brandName}</Text>
-          </View>
-        </View>
-        <View style={{ marginTop: 18 }}>
-          <View style={styles.tableHeader}>
-            <Text style={styles.number}>#</Text>
-            <Text style={styles.invoice}>Bill / Invoice</Text>
-            <Text style={styles.date}>Date</Text>
-            <Text style={styles.customer}>Customer</Text>
-            <Text style={styles.amount}>Subtotal</Text>
-          </View>
-          {data.bills.map((bill, index) => (
-            <View key={`${bill.invoiceNumber}-${index}`} style={styles.tableRow}>
-              <Text style={styles.number}>{index + 1}</Text>
-              <Text style={styles.invoice}>{bill.invoiceNumber}</Text>
-              <Text style={styles.date}>{bill.invoiceDate}</Text>
-              <Text style={styles.customer}>{data.customerName}</Text>
+        <Text style={styles.title}>{data.businessName === "Rashid Press" ? "RASHID PRESS" : data.businessName}</Text>
+        <Text style={styles.subtitle}>CONSOLIDATED BILL STATEMENT</Text>
+        {data.bills.map((bill, index) => (
+          <View key={`${bill.invoiceNumber}-${index}`} style={styles.job}>
+            <Text style={styles.jobTitle} minPresenceAhead={28}>{index + 1}. {bill.title}</Text>
+            <View style={styles.header} wrap={false}>
+              <Text style={styles.description}>Description</Text><Text style={styles.calculation}>Calculation</Text><Text style={styles.amount}>Amount</Text>
+            </View>
+            {bill.items.map((item, itemIndex) => (
+              <View key={`${bill.invoiceNumber}-${itemIndex}`} style={styles.row} wrap={false}>
+                <Text style={styles.description}>{item.description}</Text>
+                <Text style={styles.calculation}>{item.quantity} × {item.rate}</Text>
+                <Text style={styles.amount}>{formatPkr(parseMoneyMinor(item.amount))}</Text>
+              </View>
+            ))}
+            <View style={styles.total} wrap={false}>
+              <Text style={styles.description}>Bill Total</Text><Text style={styles.calculation}></Text>
               <Text style={styles.amount}>{formatPkr(parseMoneyMinor(bill.subtotal))}</Text>
             </View>
-          ))}
-        </View>
-        <View style={styles.summary}>
-          <View style={styles.summaryRow}>
-            <Text style={{ fontWeight: "bold" }}>Overall Grand Total</Text>
-            <Text style={{ fontWeight: "bold" }}>{formatPkr(individualTotal)}</Text>
           </View>
-        </View>
-        {data.notes ? <Text style={{ marginTop: 14 }}>Notes: {data.notes}</Text> : null}
-        <View style={styles.footer}>
-          <Text>Developed by M&amp;D Technologies</Text>
-        </View>
+        ))}
+        <View style={styles.grand} wrap={false}><Text>GRAND TOTAL</Text><Text>{formatPkr(total)}</Text></View>
+        <Text style={styles.footer}>Prepared from saved bills. Amounts are shown as written/calculated.  •  Developed by M&amp;D Technologies</Text>
       </Page>
     </Document>
   );

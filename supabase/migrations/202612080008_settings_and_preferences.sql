@@ -1,5 +1,6 @@
 -- Phase 6: business settings and printer preferences.
 -- This migration does not create or modify remote database records.
+begin;
 
 alter table public.business_settings
   add column if not exists printer_name text,
@@ -29,7 +30,7 @@ security definer
 set search_path=pg_catalog,public
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := mnd_private.request_uid();
   v_settings public.business_settings%rowtype;
 begin
   if v_owner is null then raise exception 'authentication required'; end if;
@@ -87,8 +88,21 @@ begin
 end;
 $$;
 
-revoke all on function public.update_business_settings(jsonb) from public,anon;
+revoke all on function public.update_business_settings(jsonb) from public,anon,authenticated;
+-- Grant RPC access before transferring ownership: the migration role does not inherit the helper.
 grant execute on function public.update_business_settings(jsonb) to authenticated;
 
-revoke insert,update,delete on table public.business_settings from authenticated;
+grant create on schema public to mnd_data_mutator;
+alter function public.update_business_settings(jsonb) set search_path to pg_catalog;
+alter function public.update_business_settings(jsonb) owner to mnd_data_mutator;
+
+
+revoke all on table public.business_settings from anon,authenticated,public,mnd_data_mutator;
 grant select on table public.business_settings to authenticated;
+grant select,insert,update on table public.business_settings to mnd_data_mutator;
+
+-- The helper role needed schema CREATE only while taking ownership of the
+-- security-definer RPCs in migrations 005-008. It is no longer needed afterward.
+revoke create on schema public from mnd_data_mutator;
+
+commit;

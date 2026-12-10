@@ -1,3 +1,5 @@
+> Historical development record. Current live database and release status is in `DATABASE-INTEGRATION-STATUS.md`; deployment instructions are in `PRODUCTION-DEPLOYMENT.md`. Do not replay old migrations.
+
 # Implementation Plan
 
 ## Project
@@ -111,6 +113,6 @@ Currency is PKR, display is `Rs.`, timezone is `Asia/Karachi`, dates use `DD MMM
 
 ## Stop Rules
 
-- Stop after the last phase explicitly approved by the user. The current approval covers Phase 4 only; do not begin Phase 5 without further approval.
+- Stop after the last phase explicitly approved by the user. The current request authorizes local implementation and testing through Phases 5–7, including approved isolated-environment integration; no remote migration or production deployment is authorized without separate explicit approval.
 - Do not present later modules as implemented merely because routes or UI placeholders exist.
 - Do not modify `PROJECT_PROMPT.md` without approval.

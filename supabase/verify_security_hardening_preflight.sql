@@ -1,5 +1,5 @@
--- Read-only preflight for migration 202612080005_security_hardening.sql.
--- Returns one row; no data or privileges are changed.
+-- Consolidated, read-only integration preflight for migrations 001-008.
+-- Returns one JSON row plus migration-history notices; no data or privileges change.
 with
 expected_tables(table_name) as (
   values
@@ -7,7 +7,9 @@ expected_tables(table_name) as (
     ('customers'), ('brands'), ('customer_brands'), ('services'),
     ('customer_service_rates'), ('stock_lots'), ('stock_movements'),
     ('daily_entries'), ('daily_entry_items'), ('invoices'), ('invoice_items'),
-    ('invoice_entry_links'), ('ledger_entries')
+    ('invoice_entry_links'), ('ledger_entries'), ('payments'),
+    ('payment_allocations'), ('customer_credits'), ('customer_credit_usage'),
+    ('expense_categories'), ('expenses')
 ),
 expected_functions(function_name, signature) as (
   values
@@ -17,7 +19,15 @@ expected_functions(function_name, signature) as (
     ('cancel_invoice', 'public.cancel_invoice(uuid,text)'),
     ('create_daily_entry', 'public.create_daily_entry(jsonb,jsonb)'),
     ('save_draft_invoice', 'public.save_draft_invoice(jsonb,jsonb,uuid[],uuid)'),
-    ('cancel_daily_entry', 'public.cancel_daily_entry(uuid)')
+    ('cancel_daily_entry', 'public.cancel_daily_entry(uuid)'),
+    ('post_customer_opening_balance', 'public.post_customer_opening_balance(uuid,numeric,date)'),
+    ('record_customer_payment', 'public.record_customer_payment(uuid,numeric,date,text,text,uuid,text)'),
+    ('apply_customer_credit', 'public.apply_customer_credit(uuid,uuid,numeric,text)'),
+    ('reverse_customer_payment', 'public.reverse_customer_payment(uuid,text)'),
+    ('save_expense_category', 'public.save_expense_category(uuid,text,boolean)'),
+    ('record_expense', 'public.record_expense(uuid,date,text,numeric,text,text,uuid,uuid,text)'),
+    ('reverse_expense', 'public.reverse_expense(uuid,text)'),
+    ('update_business_settings', 'public.update_business_settings(jsonb)')
 ),
 table_status as (
   select jsonb_agg(
@@ -83,10 +93,7 @@ role_status as (
     '[]'::jsonb
   ) as value
   from pg_roles
-  where rolname in (
-    current_user, 'postgres', 'supabase_admin', 'anon',
-    'authenticated', 'mnd_data_mutator'
-  )
+  where rolname in (current_user, 'postgres', 'supabase_admin', 'anon', 'authenticated', 'mnd_data_mutator')
 ),
 membership_status as (
   select coalesce(
@@ -139,9 +146,14 @@ default_acl_status as (
         'grantee', case when acl.grantee = 0 then 'PUBLIC' else grantee.rolname end,
         'privilege', acl.privilege_type,
         'grantable', acl.is_grantable,
+        'managed_supabase_admin_default', creator.rolname = 'supabase_admin',
         'unsafe_for_api_or_public',
           coalesce(grantee.rolname in ('anon', 'authenticated'), false)
-          or acl.grantee = 0
+          or acl.grantee = 0,
+        'blocks_application_migration',
+          creator.rolname = 'postgres'
+          and (coalesce(grantee.rolname in ('anon', 'authenticated'), false)
+            or acl.grantee = 0)
       ) order by creator.rolname, defaults.defaclobjtype, grantee.rolname, acl.privilege_type
     ),
     '[]'::jsonb
@@ -240,3 +252,49 @@ select jsonb_pretty(jsonb_build_object(
 )) as security_hardening_preflight
 from table_status, policy_status, role_status, membership_status,
      function_status, default_acl_status, business_counts, billing_integrity;
+
+-- Confirms whether API-visible columns used by dashboard/report queries exist.
+with expected_columns(table_name, column_name) as (
+  values
+    ('invoices','owner_id'),('invoices','invoice_date'),('invoices','grand_total'),
+    ('invoices','remaining_balance'),('invoices','lifecycle_status'),('invoices','payment_status'),
+    ('payments','owner_id'),('payments','payment_date'),('payments','amount'),('payments','status'),
+    ('expenses','owner_id'),('expenses','expense_date'),('expenses','amount'),('expenses','status'),
+    ('stock_lots','owner_id'),('stock_lots','received_quantity'),('stock_lots','used_quantity'),
+    ('daily_entries','owner_id'),('daily_entries','id'),('daily_entries','status'),
+    ('expense_categories','owner_id'),('expense_categories','id'),('expense_categories','name')
+)
+select jsonb_pretty(coalesce(jsonb_agg(jsonb_build_object(
+  'table', expected.table_name,
+  'column', expected.column_name,
+  'exists', column_info.attname is not null
+) order by expected.table_name, expected.column_name), '[]'::jsonb)) as dashboard_query_columns
+from expected_columns expected
+left join pg_class relation
+  on relation.relname = expected.table_name
+ and relation.relnamespace = 'public'::regnamespace
+left join pg_attribute column_info
+  on column_info.attrelid = relation.oid
+ and column_info.attname = expected.column_name
+ and not column_info.attisdropped;
+
+-- Migration version history is read dynamically so an absent history table is safe.
+do $migration_history$
+declare
+  v_relation regclass := to_regclass('supabase_migrations.schema_migrations');
+  v_versions text;
+begin
+  if v_relation is null then
+    raise notice 'Migration history relation is absent; compare the catalog with the reported/manual migration evidence. Do not replay existing SQL.';
+    return;
+  end if;
+  execute format(
+    'select coalesce(string_agg(version::text, '', '' order by version::text), ''(none)'') from %s where version::text = any ($1)',
+    v_relation
+  ) into v_versions using array[
+    '202612080001','202612080002','202612080003','202612080004',
+    '202612080005','202612080006','202612080007','202612080008'
+  ];
+  raise notice 'Recorded migration versions 001-008: %', v_versions;
+end;
+$migration_history$;
