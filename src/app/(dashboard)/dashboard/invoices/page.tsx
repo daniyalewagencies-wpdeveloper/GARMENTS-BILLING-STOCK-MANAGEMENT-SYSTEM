@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth/owner";
 import { cancelInvoice, duplicateInvoiceAsDraft, finalizeInvoice } from "@/app/actions/billing";
 import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
+import { WhatsAppShareButton } from "@/components/billing/whatsapp-share-button";
 
 type InvoiceRow = {
   id: string;
@@ -77,10 +78,20 @@ export default async function InvoicesPage() {
                 <td className="p-3">{invoice.lifecycle_status}</td>
                 <td className="p-3">{invoice.payment_status}</td>
                 <td className="p-3">
-                  <div className="flex gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <Link href={`/dashboard/invoices/${invoice.id}`} className="text-blue-700">View</Link>
+                    <Link href={`/dashboard/invoices/${invoice.id}/print?layout=80`} className="text-slate-900 font-medium">Print</Link>
                     {invoice.lifecycle_status === "Finalized" ? (
-                      <a href={`/api/invoices/${invoice.id}/pdf`} className="text-blue-700">PDF</a>
+                      <>
+                        <a href={`/api/invoices/${invoice.id}/pdf`} className="text-blue-700">PDF</a>
+                        <WhatsAppShareButton
+                          compact
+                          pdfUrl={`/api/invoices/${invoice.id}/pdf`}
+                          fallbackFilename={`${invoice.invoice_number || invoice.internal_reference}-${invoice.brand_name_snapshot}.pdf`}
+                          shareTitle={`Rashid Press Invoice ${invoice.invoice_number || invoice.internal_reference}`}
+                          shareText={`Rashid Press Invoice ${invoice.invoice_number || invoice.internal_reference} for ${invoice.customer_name_snapshot} (${formatPkr(parseMoneyMinor(String(invoice.grand_total)))})`}
+                        />
+                      </>
                     ) : null}
                     <form action={duplicateInvoiceAsDraft}>
                       <input type="hidden" name="invoiceId" value={invoice.id} />
@@ -93,7 +104,7 @@ export default async function InvoicesPage() {
                       </form>
                     ) : null}
                     {invoice.lifecycle_status === "Finalized" ? (
-                      <form action={cancelInvoice} className="flex gap-1">
+                      <form action={cancelInvoice} className="flex flex-wrap gap-1">
                         <input type="hidden" name="invoiceId" value={invoice.id} />
                         <input name="reason" required placeholder="Cancel reason" className="h-8 w-28 border border-slate-300 px-2 text-xs" />
                         <button type="submit" className="text-red-700">Cancel</button>

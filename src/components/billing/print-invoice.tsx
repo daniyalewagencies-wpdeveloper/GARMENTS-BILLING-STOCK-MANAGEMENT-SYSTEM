@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import Image from "next/image";
 import { formatPkr, formatPkrRate, parseMoneyMinor } from "@/lib/calculations/money";
+import { BluetoothPrinterPanel } from "@/components/printer/bluetooth-printer-panel";
+import { WhatsAppShareButton } from "@/components/billing/whatsapp-share-button";
+import { buildInvoiceEscPosPayload } from "@/lib/printer/escpos";
 
 type PrintInvoiceProps = {
   invoice: {
@@ -77,7 +80,7 @@ export function PrintInvoice({ invoice, settings, layout, autoPrint }: PrintInvo
     <main
       className={thermal ? "thermal-print" : "a4-print"}
       data-layout={layout}
-      style={thermal ? { width: `${layout}mm` } : undefined}
+      style={thermal ? { width: `min(100%, ${layout}mm)` } : undefined}
     >
       <div className="print-toolbar">
         <label className="flex items-center gap-2 text-sm">
@@ -99,13 +102,29 @@ export function PrintInvoice({ invoice, settings, layout, autoPrint }: PrintInvo
           Print / Save as PDF
         </button>
         {invoice.lifecycle_status === "Finalized" ? (
-          <a href={`/api/invoices/${invoice.id}/pdf`} className="print-toolbar-link">
-            Download PDF
-          </a>
+          <>
+            <a href={`/api/invoices/${invoice.id}/pdf`} className="print-toolbar-link">
+              Download PDF
+            </a>
+            <WhatsAppShareButton
+              pdfUrl={`/api/invoices/${invoice.id}/pdf`}
+              fallbackFilename={`${invoice.invoice_number || invoice.internal_reference}-${invoice.brand_name_snapshot}.pdf`}
+              shareTitle={`Rashid Press Invoice ${invoice.invoice_number || invoice.internal_reference}`}
+              shareText={`Rashid Press Invoice ${invoice.invoice_number || invoice.internal_reference} for ${invoice.customer_name_snapshot} (${formatMoney(invoice.grand_total)})`}
+            />
+          </>
         ) : null}
         <a href={`/dashboard/invoices/${invoice.id}`} className="print-toolbar-link">
           Back to invoice
         </a>
+        <BluetoothPrinterPanel
+          mode="toolbar"
+          documentKey={`invoice:${invoice.id}`}
+          paperLayout={layout}
+          onBuildEscPos={(logoRaster, paperWidth) =>
+            buildInvoiceEscPosPayload(invoice, settings, { logoRaster, paperWidth })
+          }
+        />
       </div>
 
       <div className="print-document">

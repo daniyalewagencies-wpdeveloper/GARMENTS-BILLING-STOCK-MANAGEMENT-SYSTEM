@@ -60,9 +60,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                   <option key={category.id} value={category.id}>{category.name}</option>
                 ))}
               </select>
-              <div className="grid grid-cols-2 gap-3">
-                <input name="expenseDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="h-11 border border-slate-300 px-3 text-sm" />
-                <input name="amount" type="number" min="0.01" step="0.01" required placeholder="Amount" className="h-11 border border-slate-300 px-3 text-sm" />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input name="expenseDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="h-11 min-w-0 w-full border border-slate-300 px-3 text-sm" />
+                <input name="amount" type="number" min="0.01" step="0.01" required placeholder="Amount" className="h-11 min-w-0 w-full border border-slate-300 px-3 text-sm" />
               </div>
               <textarea name="description" required placeholder="Expense description" className="min-h-20 w-full border border-slate-300 px-3 py-2 text-sm" />
               <select name="paymentMethod" required className="h-11 w-full border border-slate-300 px-3 text-sm">

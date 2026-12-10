@@ -168,9 +168,12 @@ textarea {
   .print-toolbar {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 8px;
     margin-bottom: 16px;
+  }
+  .a4-print .print-document {
+    overflow-x: auto;
   }
   .print-toolbar button,
   .print-toolbar-link {
@@ -338,7 +341,8 @@ textarea {
     size: 80mm auto;
     margin: 0;
   }
-  .print-toolbar {
+  .print-toolbar,
+  .print-toolbar-printer {
     display: none !important;
   }
   .a4-print,
@@ -479,8 +483,13 @@ textarea {
 
 /* Preserve document formatting on the physical page, not only on screen. */
 @media screen {
- .a4-print {width:min(100%,210mm);min-height:0;}
- .thermal-print {padding:10px;}
+ .a4-print {width:min(100%,210mm);min-height:0;padding:12px;}
+ .thermal-print {width:min(100%,80mm);max-width:100%;padding:10px;}
+ .thermal-print[data-layout="58"] {width:min(100%,58mm);max-width:100%;}
+ @media (min-width:640px) {
+  .a4-print {padding:24px;}
+  .print-toolbar {justify-content:flex-end;}
+ }
 }
 @media print {
  body:has(.a4-print,.thermal-print) [data-app-chrome] {display:none!important;}
