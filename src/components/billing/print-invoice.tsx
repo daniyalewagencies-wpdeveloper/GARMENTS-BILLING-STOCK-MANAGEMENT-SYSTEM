@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Image from "next/image";
 import { formatPkr, formatPkrRate, parseMoneyMinor } from "@/lib/calculations/money";
 
 type PrintInvoiceProps = {
@@ -109,6 +110,14 @@ export function PrintInvoice({ invoice, settings, layout, autoPrint }: PrintInvo
 
       <div className="print-document">
         <header className="print-header">
+          <Image
+            src="/branding/rashid-press-logo.png"
+            alt="Rashid Press"
+            width={1535}
+            height={1024}
+            unoptimized
+            className="print-logo"
+          />
           <h1>{settings?.business_name || "Garments Billing & Stock Management"}</h1>
           {settings?.phone ? <p>{settings.phone}</p> : null}
           {settings?.email ? <p>{settings.email}</p> : null}

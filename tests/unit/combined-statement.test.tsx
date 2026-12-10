@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CombinedStatementPdf } from "@/lib/pdf/combined-statement";
+import { InvoicePdf } from "@/lib/pdf/invoice";
 import { formatPkr } from "@/lib/calculations/money";
 import { selectStatementInvoices, statementTotal } from "@/lib/billing/combined-statement";
 
@@ -66,6 +67,26 @@ describe("Rashid Press combined bill statement", () => {
 
     expect(pdf.byteLength).toBeGreaterThan(1000);
     expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pdf.toString("binary")).toMatch(/\/Subtype\s*\/Image/);
     await writeFile(join(tmpdir(), "rashid-press-four-bills-test.pdf"), pdf);
+  }, 15_000);
+
+  it("embeds the original artwork in a regular invoice PDF", async () => {
+    const pdf = await renderToBuffer(<InvoicePdf data={{
+      invoiceNumber: "RSP-LOGO-FIXTURE",
+      amountInWords: "One thousand rupees only",
+      invoiceDate: "2026-12-10",
+      customerName: "Logo Test Customer",
+      brandName: "Test Brand",
+      subtotal: "100000",
+      grandTotal: "100000",
+      received: "0",
+      balance: "100000",
+      items: [{ name: "Pressing", quantity: "1", unit: "job", rate: "1000", amount: "1000" }],
+      businessName: "Rashid Press",
+    }} />);
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pdf.toString("binary")).toMatch(/\/Subtype\s*\/Image/);
+    await writeFile(join(tmpdir(), "rashid-press-invoice-test.pdf"), pdf);
   }, 15_000);
 });

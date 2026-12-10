@@ -1,5 +1,7 @@
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+/* eslint-disable jsx-a11y/alt-text -- React-PDF Image has no alt prop; the adjacent Rashid Press heading identifies the artwork. */
+import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
+import { getRashidPressLogoDataUri } from "@/lib/pdf/branding";
 
 const styles = StyleSheet.create({
   page: { paddingTop: 34, paddingBottom: 38, paddingHorizontal: 42, fontSize: 9, fontFamily: "Helvetica", color: "#111827" },
@@ -15,6 +17,7 @@ const styles = StyleSheet.create({
   amount: { width: "24%", textAlign: "right" },
   grand: { flexDirection: "row", justifyContent: "space-between", backgroundColor: "#dbe4ec", borderWidth: 1, borderColor: "#64748b", padding: 9, marginTop: 3, fontSize: 12, fontWeight: "bold" },
   footer: { position: "absolute", bottom: 20, left: 42, right: 42, textAlign: "center", color: "#64748b", fontSize: 8 },
+  logo: { width: 170, height: 114, objectFit: "contain", alignSelf: "center", marginBottom: 7 },
 });
 
 export type CombinedStatementData = {
@@ -40,6 +43,7 @@ export function CombinedStatementPdf({ data }: { data: CombinedStatementData }) 
   return (
     <Document title={`${data.statementNumber}-${data.brandName}`}>
       <Page size="A4" style={styles.page}>
+        <Image src={getRashidPressLogoDataUri()} style={styles.logo} />
         <Text style={styles.title}>{data.businessName === "Rashid Press" ? "RASHID PRESS" : data.businessName}</Text>
         <Text style={styles.subtitle}>CONSOLIDATED BILL STATEMENT</Text>
         {data.bills.map((bill, index) => (

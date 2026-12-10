@@ -187,6 +187,20 @@ textarea {
     padding-bottom: 10px;
     text-align: center;
   }
+
+  .print-logo {
+    display: block;
+    width: 50mm;
+    height: auto;
+    max-height: 34mm;
+    object-fit: contain;
+    margin: 0 auto 3mm;
+  }
+
+  .thermal-print .print-logo {
+    width: 31mm;
+    max-height: 21mm;
+  }
   .print-header h1 {
     margin: 0;
     font-size: 20px;
@@ -317,12 +331,12 @@ textarea {
     margin: 10mm;
   }
   @page receipt-58 {
-    size: auto;
-    margin: 2mm;
+    size: 58mm auto;
+    margin: 0;
   }
   @page receipt-80 {
-    size: auto;
-    margin: 2mm;
+    size: 80mm auto;
+    margin: 0;
   }
   .print-toolbar {
     display: none !important;
@@ -357,7 +371,61 @@ textarea {
     break-inside: avoid;
   }
   .print-header {
+    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 10px;
+    text-align: center;
     break-after: avoid;
+  }
+  .print-logo {
+    display: block !important;
+    width: 50mm !important;
+    height: auto !important;
+    max-height: 34mm !important;
+    object-fit: contain;
+    margin: 0 auto 3mm !important;
+  }
+  .print-header h1 {
+    margin: 0;
+    font-size: 20px;
+  }
+  .print-header h2 {
+    margin: 8px 0;
+    font-size: 16px;
+  }
+  .print-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 12px 0;
+  }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .print-table th,
+  .print-table td {
+    border-bottom: 1px solid #dbe3ec;
+    padding: 6px;
+    text-align: left;
+  }
+  .print-table th:nth-last-child(-n + 3),
+  .print-table td:nth-last-child(-n + 3) {
+    text-align: right;
+  }
+  .print-summary {
+    width: 220px;
+    margin-top: 12px;
+    margin-left: auto;
+  }
+  .print-summary p {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .print-footer {
+    margin-top: 10px;
+    font-size: 11px;
   }
   .combined-statement-header,
   .combined-job h2 {
@@ -365,6 +433,35 @@ textarea {
   }
   .print-brand {
     margin-top: 12mm;
+  }
+
+  .thermal-print .print-meta {
+    display: block;
+  }
+  .thermal-print .print-logo {
+    width: 31mm !important;
+    max-height: 21mm !important;
+  }
+  .thermal-print .print-table {
+    font-size: 9px;
+  }
+  .thermal-print[data-layout="58"] .print-table {
+    table-layout: fixed;
+    font-size: 7px;
+  }
+  .thermal-print .print-table th,
+  .thermal-print .print-table td {
+    overflow-wrap: anywhere;
+    padding: 3px 1px;
+  }
+  .thermal-print .print-summary {
+    width: 100%;
+  }
+  .thermal-print .combined-statement-document {
+    color: #111;
+    font-family: Arial, sans-serif;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }
 
@@ -410,6 +507,6 @@ textarea {
  .thermal-print .combined-statement-document .print-table{font-size:8px;}
  .thermal-print .combined-statement-document .print-table th,.thermal-print .combined-statement-document .print-table td{padding:2px 1px;}
  .thermal-print .combined-grand-total{padding:3px;font-size:9px;}
- .thermal-print[data-layout="58"]{width:54mm!important;}
- .thermal-print[data-layout="80"]{width:76mm!important;}
+  .thermal-print[data-layout="58"]{width:58mm!important;}
+  .thermal-print[data-layout="80"]{width:80mm!important;}
 }

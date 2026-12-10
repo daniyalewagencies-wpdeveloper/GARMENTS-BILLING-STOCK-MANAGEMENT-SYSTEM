@@ -2,10 +2,16 @@ import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth/owner";
 import { updateBusinessSettings } from "@/app/actions/settings";
 import Link from "next/link";
+import { AccountSecurity } from "@/components/auth/account-security";
 
 export default async function SettingsPage() {
   await connection();
   const { supabase, user } = await requireOwner();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
   const { data: settings } = await supabase
     .from("business_settings")
     .select("*")
@@ -17,6 +23,9 @@ export default async function SettingsPage() {
       <div className="mb-6">
         <p className="text-sm font-medium text-blue-700">Application</p>
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Settings</h1>
+      </div>
+      <div className="mb-6">
+        <AccountSecurity email={user.email ?? "Email unavailable"} username={profile?.username ?? null} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <form action={updateBusinessSettings} className="border border-slate-200 bg-white p-5 sm:p-6">

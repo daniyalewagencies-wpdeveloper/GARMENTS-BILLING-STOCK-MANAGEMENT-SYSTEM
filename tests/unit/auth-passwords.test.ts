@@ -19,7 +19,7 @@ describe("owner authentication and password policy", () => {
 
   it("maps auth failures to safe and useful user messages", () => {
     expect(publicAuthError({ code: "invalid_credentials", status: 400 }, "login"))
-      .toBe("Email or password is incorrect.");
+      .toBe("Username/email or password is incorrect.");
     expect(publicAuthError({ code: "over_request_rate_limit", status: 429 }, "recovery"))
       .toMatch(/few minutes/);
     expect(publicAuthError({ code: "over_email_send_rate_limit", status: 429 }, "recovery"))

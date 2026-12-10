@@ -16,7 +16,7 @@ export function publicAuthError(error: AuthErrorLike, context: "login" | "recove
   const message = error.message?.toLowerCase() ?? "";
 
   if (context === "login" && (code === "invalid_credentials" || code === "invalid_grant" || message.includes("invalid login credentials"))) {
-    return "Email or password is incorrect.";
+    return "Username/email or password is incorrect.";
   }
   if (context === "recovery" && code === "over_email_send_rate_limit") {
     return "The password recovery email limit has been reached. Wait before requesting another link.";

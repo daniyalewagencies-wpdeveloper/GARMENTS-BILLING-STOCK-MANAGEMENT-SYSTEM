@@ -2,6 +2,7 @@
 
 import { formatPkr, parseMoneyMinor } from "@/lib/calculations/money";
 import Link from "next/link";
+import Image from "next/image";
 
 export type CombinedStatementPrintInvoice = {
   id: string;
@@ -29,6 +30,7 @@ export function CombinedStatementPrint({
       </div>
       <div className="print-document combined-statement-document">
         <header className="combined-statement-header">
+          <Image src="/branding/rashid-press-logo.png" alt="Rashid Press" width={1535} height={1024} unoptimized className="print-logo" />
           <h1>RASHID PRESS</h1>
           <p>CONSOLIDATED BILL STATEMENT</p>
         </header>

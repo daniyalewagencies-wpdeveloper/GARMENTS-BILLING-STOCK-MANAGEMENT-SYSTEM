@@ -1,5 +1,7 @@
-import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
+/* eslint-disable jsx-a11y/alt-text -- React-PDF Image has no alt prop; the adjacent Rashid Press heading identifies the artwork. */
+import { Document, Page, Text, View, Image, StyleSheet } from "@react-pdf/renderer";
 import { formatPkr, formatPkrRate, parseMoneyMinor } from "@/lib/calculations/money";
+import { getRashidPressLogoDataUri } from "@/lib/pdf/branding";
 
 const styles=StyleSheet.create({
   page:{padding:36,fontSize:9,fontFamily:"Helvetica",color:"#111827"},
@@ -15,6 +17,7 @@ const styles=StyleSheet.create({
   summaryRow:{flexDirection:"row",justifyContent:"space-between",paddingVertical:4},
   footer:{position:"absolute",bottom:28,left:36,right:36,borderTopWidth:1,borderColor:"#cbd5e1",paddingTop:8},
   amountWords:{marginTop:8,fontSize:8,color:"#475569"},
+  logo:{width:150,height:100,objectFit:"contain",alignSelf:"center",marginBottom:8},
 });
 
 export type InvoicePdfData={invoiceNumber:string;amountInWords:string;invoiceDate:string;customerName:string;customerCompany?:string;customerPhone?:string;customerAddress?:string;brandName:string;reference?:string;notes?:string;terms?:string;subtotal:string;grandTotal:string;received:string;balance:string;items:Array<{name:string;quantity:string;unit:string;rate:string;amount:string}>;businessName:string;businessPhone?:string;businessEmail?:string;businessAddress?:string};
@@ -26,6 +29,7 @@ export function InvoicePdf({data}: {data:InvoicePdfData}) {
   return <Document title={`${data.invoiceNumber}-${data.brandName}`}>
     <Page size="A4" style={styles.page}>
       <View style={styles.header}>
+        <Image src={getRashidPressLogoDataUri()} style={styles.logo} />
         <Text style={styles.title}>{data.businessName || "Garments Billing & Stock Management"}</Text>
         {data.businessPhone?<Text>{data.businessPhone}</Text>:null}
         {data.businessEmail?<Text>{data.businessEmail}</Text>:null}

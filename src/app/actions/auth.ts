@@ -5,16 +5,30 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeAuthEmail, publicAuthError, validateNewPassword } from "@/lib/auth/passwords";
+import { isEmailIdentifier, validateUsername } from "@/lib/auth/usernames";
+import { resolveOwnerEmailByUsername } from "@/lib/supabase/admin";
+import { allowAuthAttempt } from "@/lib/auth/rate-limit";
 
 type ActionState = { error?: string; success?: string } | null;
+const recoveryResponse = "If the account matches, recovery instructions will be sent to its registered email.";
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address."));
+const identifierSchema = z.object({
+  identifier: z.string().trim().min(1, "Enter your username or email.").max(320),
+});
 const loginSchema = z.object({
-  email: emailSchema,
+  identifier: z.string().trim().min(1, "Enter your username or email.").max(320),
   password: z.string().min(1, "Enter your password."),
 });
 
-const resetSchema = z.object({ email: emailSchema });
+function requestRateLimitKey(action: string) {
+  return headers().then((requestHeaders) => {
+    const address = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim()
+      || requestHeaders.get("x-real-ip")
+      || "unknown";
+    return `${action}:${address}`;
+  });
+}
 
 function appOriginFrom(value: string): string | null {
   try {
@@ -49,23 +63,46 @@ async function getAppOrigin(): Promise<string> {
 }
 
 export async function login(_state: ActionState, formData: FormData): Promise<ActionState> {
-  const rawEmail = formData.get("email");
+  const rawIdentifier = formData.get("identifier");
   const rawPassword = formData.get("password");
   const parsed = loginSchema.safeParse({
-    email: typeof rawEmail === "string" ? normalizeAuthEmail(rawEmail) : rawEmail,
+    identifier: rawIdentifier,
     // Passwords are deliberately not trimmed, lowercased, or otherwise changed.
     password: rawPassword,
   });
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Enter your email and password." };
+    return { error: parsed.error.issues[0]?.message ?? "Username/email or password is incorrect." };
   }
 
+  const limitKey = await requestRateLimitKey("login");
+  if (!allowAuthAttempt(limitKey, 20, 10 * 60_000)) {
+    return { error: "Too many attempts. Wait a few minutes, then try again." };
+  }
+
+  let email: string | null;
+  if (isEmailIdentifier(parsed.data.identifier)) {
+    const parsedEmail = emailSchema.safeParse(normalizeAuthEmail(parsed.data.identifier));
+    email = parsedEmail.success ? parsedEmail.data : null;
+  } else {
+    const username = validateUsername(parsed.data.identifier);
+    email = username.error ? null : await resolveOwnerEmailByUsername(username.username);
+  }
   const supabase = await createClient();
   if (!supabase) return { error: "Authentication is not configured. Contact the system administrator." };
 
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
-  if (error) return { error: publicAuthError(error, "login") };
+  // Always go through Supabase Auth, including misses, so response shape and work are uniform.
+  const { error } = await supabase.auth.signInWithPassword({
+    email: email ?? "no-account@invalid.invalid",
+    password: parsed.data.password,
+  });
+  if (error) {
+    return {
+      error: isEmailIdentifier(parsed.data.identifier)
+        ? publicAuthError(error, "login")
+        : "Username/email or password is incorrect.",
+    };
+  }
 
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return { error: "Unable to verify your sign-in. Try again." };
@@ -87,26 +124,36 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
 }
 
 export async function resetPassword(_state: ActionState, formData: FormData): Promise<ActionState> {
-  const rawEmail = formData.get("email");
-  const parsed = resetSchema.safeParse({
-    email: typeof rawEmail === "string" ? normalizeAuthEmail(rawEmail) : rawEmail,
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Enter a valid email address." };
+  const parsed = identifierSchema.safeParse({ identifier: formData.get("identifier") });
+  if (!parsed.success) return { success: recoveryResponse };
 
+  const limitKey = await requestRateLimitKey("recovery");
+  if (!allowAuthAttempt(limitKey, 5, 60 * 60_000)) {
+    return { success: recoveryResponse };
+  }
+
+  let email: string | null;
+  if (isEmailIdentifier(parsed.data.identifier)) {
+    const parsedEmail = emailSchema.safeParse(normalizeAuthEmail(parsed.data.identifier));
+    email = parsedEmail.success ? parsedEmail.data : null;
+  } else {
+    const username = validateUsername(parsed.data.identifier);
+    email = username.error ? null : await resolveOwnerEmailByUsername(username.username);
+  }
   const supabase = await createClient();
-  if (!supabase) return { error: "Authentication is not configured. Contact the system administrator." };
+  if (!supabase) return { success: recoveryResponse };
 
   let redirectTo: string;
   try {
     redirectTo = `${await getAppOrigin()}/auth/callback?next=/reset-password/update`;
   } catch {
-    return { error: "Password recovery is not configured correctly. Contact the system administrator." };
+    return { success: recoveryResponse };
   }
 
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, { redirectTo });
-  if (error) return { error: publicAuthError(error, "recovery") };
-
-  return { success: "If an account exists for that email, password reset instructions have been sent." };
+  // Use a reserved invalid domain on misses so every request follows the same Auth path.
+  const { error } = await supabase.auth.resetPasswordForEmail(email ?? "no-account@invalid.invalid", { redirectTo });
+  if (error) return { success: recoveryResponse };
+  return { success: recoveryResponse };
 }
 
 export async function updatePassword(_state: ActionState, formData: FormData): Promise<ActionState> {
