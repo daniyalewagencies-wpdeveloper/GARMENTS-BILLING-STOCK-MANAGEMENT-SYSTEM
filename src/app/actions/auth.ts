@@ -8,6 +8,7 @@ import { normalizeAuthEmail, publicAuthError, validateNewPassword } from "@/lib/
 import { isEmailIdentifier, validateUsername } from "@/lib/auth/usernames";
 import { resolveOwnerEmailByUsername } from "@/lib/supabase/admin";
 import { allowAuthAttempt } from "@/lib/auth/rate-limit";
+import { authDiagnostic, supabaseConfigDiagnostic } from "@/lib/auth/diagnostics";
 
 type ActionState = { error?: string; success?: string } | null;
 const recoveryResponse = "If the account matches, recovery instructions will be sent to its registered email.";
@@ -89,7 +90,10 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
     email = username.error ? null : await resolveOwnerEmailByUsername(username.username);
   }
   const supabase = await createClient();
-  if (!supabase) return { error: "Authentication is not configured. Contact the system administrator." };
+  if (!supabase) {
+    console.error("[auth.login] Supabase public configuration is unavailable", supabaseConfigDiagnostic());
+    return { error: "Authentication is not configured. Contact the system administrator." };
+  }
 
   // Always go through Supabase Auth, including misses, so response shape and work are uniform.
   const { error } = await supabase.auth.signInWithPassword({
@@ -97,6 +101,7 @@ export async function login(_state: ActionState, formData: FormData): Promise<Ac
     password: parsed.data.password,
   });
   if (error) {
+    console.error("[auth.login] Supabase password sign-in failed", authDiagnostic(error));
     return {
       error: isEmailIdentifier(parsed.data.identifier)
         ? publicAuthError(error, "login")
