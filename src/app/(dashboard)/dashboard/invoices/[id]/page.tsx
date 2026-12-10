@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth/owner";
 import { formatPkr, formatPkrRate, parseMoneyMinor } from "@/lib/calculations/money";
+import { WhatsAppShareButton } from "@/components/billing/whatsapp-share-button";
 
 type InvoiceItem = {
   id: string;
@@ -46,18 +48,46 @@ export default async function InvoiceDetailsPage({ params }: { params: Promise<{
   const details = invoice.data as InvoiceDetails;
   const items = [...details.invoice_items].sort((a, b) => a.position - b.position);
 
+  const invoiceLabel = details.invoice_number || details.internal_reference;
+  const grandTotalText = formatPkr(parseMoneyMinor(String(details.grand_total)));
+
   return (
     <div>
-      <div className="mb-6 flex justify-between">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-blue-700">Invoice details</p>
-          <h1 className="mt-1 text-2xl font-semibold">{details.invoice_number || details.internal_reference}</h1>
+          <h1 className="mt-1 break-all text-2xl font-semibold">{invoiceLabel}</h1>
         </div>
-        {details.lifecycle_status === "Finalized" ? (
-          <a href={`/api/invoices/${id}/pdf`} className="grid h-10 place-items-center bg-blue-700 px-4 text-sm font-semibold text-white">
-            Download PDF
-          </a>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/dashboard/invoices/${id}/print?layout=80`}
+            className="inline-flex min-h-10 items-center border border-slate-900 bg-slate-900 px-4 text-sm font-semibold text-white"
+          >
+            Print / Thermal
+          </Link>
+          {details.lifecycle_status === "Finalized" ? (
+            <>
+              <a
+                href={`/api/invoices/${id}/pdf`}
+                className="inline-flex min-h-10 items-center bg-blue-700 px-4 text-sm font-semibold text-white"
+              >
+                Download PDF
+              </a>
+              <WhatsAppShareButton
+                pdfUrl={`/api/invoices/${id}/pdf`}
+                fallbackFilename={`${invoiceLabel}-${details.brand_name_snapshot}.pdf`}
+                shareTitle={`Rashid Press Invoice ${invoiceLabel}`}
+                shareText={`Rashid Press Invoice ${invoiceLabel} for ${details.customer_name_snapshot} (${grandTotalText})`}
+              />
+            </>
+          ) : null}
+          <Link
+            href="/dashboard/invoices"
+            className="inline-flex min-h-10 items-center border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700"
+          >
+            Back
+          </Link>
+        </div>
       </div>
 
       <section className="border border-slate-200 bg-white p-5">

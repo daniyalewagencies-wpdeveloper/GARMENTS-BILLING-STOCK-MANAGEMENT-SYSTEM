@@ -19,9 +19,9 @@ type InvoiceRow = {
 export default async function CombinedStatementPrintPage({
   searchParams,
 }: {
-  searchParams: Promise<{ invoiceIds?: string }>;
+  searchParams: Promise<{ invoiceIds?: string; layout?: string }>;
 }) {
-  const { invoiceIds = "" } = await searchParams;
+  const { invoiceIds = "", layout = "a4" } = await searchParams;
   const ids = invoiceIds.split(",").filter(Boolean);
   const { supabase, user } = await requireOwner();
   if (!ids.length) return <div className="p-6 text-sm text-red-700">No bills selected.</div>;
@@ -56,9 +56,11 @@ export default async function CombinedStatementPrintPage({
   if (invoices.some((invoice) => !invoice.items.length)) {
     return <div className="p-6 text-sm text-red-700">A selected bill has no saved line items.</div>;
   }
+  const safeLayout = layout === "58" ? "58" : layout === "80" ? "80" : "a4";
   return (
     <CombinedStatementPrint
       invoices={invoices}
+      layout={safeLayout}
     />
   );
 }

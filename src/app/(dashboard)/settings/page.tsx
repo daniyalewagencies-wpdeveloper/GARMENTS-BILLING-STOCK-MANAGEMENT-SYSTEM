@@ -2,10 +2,17 @@ import { connection } from "next/server";
 import { requireOwner } from "@/lib/auth/owner";
 import { updateBusinessSettings } from "@/app/actions/settings";
 import Link from "next/link";
+import { AccountSecurity } from "@/components/auth/account-security";
+import { BluetoothPrinterPanel } from "@/components/printer/bluetooth-printer-panel";
 
 export default async function SettingsPage() {
   await connection();
   const { supabase, user } = await requireOwner();
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
   const { data: settings } = await supabase
     .from("business_settings")
     .select("*")
@@ -18,7 +25,10 @@ export default async function SettingsPage() {
         <p className="text-sm font-medium text-blue-700">Application</p>
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">Settings</h1>
       </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mb-6">
+        <AccountSecurity email={user.email ?? "Email unavailable"} username={profile?.username ?? null} />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <form action={updateBusinessSettings} className="border border-slate-200 bg-white p-5 sm:p-6">
           <h2 className="text-base font-semibold text-slate-900">Business profile</h2>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -67,10 +77,15 @@ export default async function SettingsPage() {
           <button type="submit" className="mt-6 h-11 w-full bg-blue-700 px-5 text-sm font-semibold text-white sm:w-48">Save settings</button>
         </form>
         <aside className="border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold">Printer</h2>
-          <p className="mt-2 text-sm text-slate-600">Use the Print Preview button on a saved invoice or combined statement to test A4, 58 mm, or 80 mm output.</p>
-          <Link href="/dashboard/invoices" className="mt-4 inline-flex h-10 items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">Open invoices</Link>
-          <p className="mt-8 border-t border-slate-200 pt-5 text-sm text-slate-500">Developed by M&amp;D Technologies</p>
+          <h2 className="text-base font-semibold text-slate-900">Bluetooth &amp; Thermal Printer (POSPRO MP-300)</h2>
+          <p className="mt-1 mb-4 text-xs text-slate-600">
+            Configure direct Bluetooth/USB printing or the Android Print Bridge for 80mm thermal receipts, or use Print Preview for A4/58mm/80mm browser output.
+          </p>
+          <BluetoothPrinterPanel mode="settings" />
+          <div className="mt-5 border-t border-slate-200 pt-4">
+            <Link href="/dashboard/invoices" className="inline-flex h-10 items-center border border-blue-700 px-4 text-sm font-semibold text-blue-700">Open invoices</Link>
+          </div>
+          <p className="mt-6 border-t border-slate-200 pt-4 text-sm text-slate-500">Developed by M&amp;D Technologies</p>
         </aside>
       </div>
     </div>

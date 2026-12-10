@@ -49,9 +49,9 @@ export default async function ReportsPage({
         <h1 className="mt-1 text-2xl font-semibold">Reports</h1>
       </div>
       <form className="mb-6 flex flex-wrap items-end gap-3 border border-slate-200 bg-white p-4">
-        <label className="grid gap-1 text-sm font-medium">From date<input name="from" type="date" defaultValue={from} className="h-10 border border-slate-300 px-3" /></label>
-        <label className="grid gap-1 text-sm font-medium">To date<input name="to" type="date" defaultValue={to} className="h-10 border border-slate-300 px-3" /></label>
-        <button className="h-10 bg-blue-700 px-4 text-sm font-semibold text-white" type="submit">Apply filter</button>
+        <label className="grid w-full gap-1 text-sm font-medium sm:w-auto">From date<input name="from" type="date" defaultValue={from} className="h-10 min-w-0 w-full border border-slate-300 px-3" /></label>
+        <label className="grid w-full gap-1 text-sm font-medium sm:w-auto">To date<input name="to" type="date" defaultValue={to} className="h-10 min-w-0 w-full border border-slate-300 px-3" /></label>
+        <button className="h-10 w-full bg-blue-700 px-4 text-sm font-semibold text-white sm:w-auto" type="submit">Apply filter</button>
         <Link className="inline-flex h-10 items-center border border-slate-300 px-4 text-sm font-semibold" href={`/api/reports/export?format=xlsx&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}>Export Excel</Link>
         <Link className="inline-flex h-10 items-center border border-slate-300 px-4 text-sm font-semibold" href={`/api/reports/export?format=pdf&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`}>Export PDF</Link>
       </form>

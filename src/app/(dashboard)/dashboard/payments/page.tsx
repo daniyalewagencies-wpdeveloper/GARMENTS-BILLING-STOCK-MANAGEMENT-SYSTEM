@@ -41,12 +41,12 @@ export default async function PaymentsPage() {
                 ))}
               </select>
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="text-sm font-medium">Amount
-                <input name="amount" type="number" min="0.01" step="0.01" required className="mt-2 h-11 w-full border border-slate-300 px-3" />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="min-w-0 text-sm font-medium">Amount
+                <input name="amount" type="number" min="0.01" step="0.01" required className="mt-2 h-11 min-w-0 w-full border border-slate-300 px-3" />
               </label>
-              <label className="text-sm font-medium">Date
-                <input name="paymentDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="mt-2 h-11 w-full border border-slate-300 px-3" />
+              <label className="min-w-0 text-sm font-medium">Date
+                <input name="paymentDate" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="mt-2 h-11 min-w-0 w-full border border-slate-300 px-3" />
               </label>
             </div>
             <label className="block text-sm font-medium">Payment method
